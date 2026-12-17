@@ -35,13 +35,18 @@ Flux vive in sottofondo e in un widget sulla scrivania. Dice quando caricare, qu
 
 **Chiusura e rallentamento automatici**
 - A batteria chiude le app ferme da 15 minuti (10 con Esco), senza chiedere. In carica, dopo il numero di ore scelto (3 di base).
-- Prima della chiusura può rallentare le app che lavorano in sottofondo; tornano normali appena le riapri.
-- Restano aperte, se non scegli diversamente, le app di musica, messaggi e chiamate, Claude, Terminale, iTerm, Xcode, Final Cut e Logic. **FineTune** e **Stats** non vengono chiuse mai.
+- Prima della chiusura rallenta le app che lavorano in sottofondo; tornano normali appena le riapri.
+- Non tocca le app della lista **App da non chiudere mai**, che scegli tu in Preferenze con «Aggiungi app…», anche se sono spente. La prima volta Flux ci mette quelle installate di musica, messaggi e chiamate, Claude, Terminale, iTerm, Xcode, Final Cut, Logic, FineTune e Stats: puoi toglierle.
 - Le app che riproducono, registrano o scaricano sono considerate in uso (i giochi no).
 - I processi di Roblox, Steam, Minecraft ed Epic rimasti in sottofondo senza finestra vengono terminati.
 
+**Processi di macOS bloccati**
+A batteria (o con Esco), se uno di questi resta al massimo per almeno quattro minuti, Flux interviene senza chiedere, al massimo una volta l'ora:
+- `siriactionsd` (Comandi Rapidi e Siri) viene riavviato; un comando rapido lungo in esecuzione in quel momento si interrompe.
+- `mediaanalysisd`, `photoanalysisd`, `suggestd` e `corespotlightd` vengono solo spostati sui core a basso consumo.
+
 > [!WARNING]
-> La chiusura automatica è attiva fin dal primo avvio. Salva i tuoi lavori e, in **Preferenze → Lista di app da non chiudere**, accendi quelle importanti. Puoi anche spegnerla del tutto.
+> La chiusura automatica è attiva fin dal primo avvio. Salva i tuoi lavori e, in **Preferenze → App da non chiudere mai**, aggiungi quelle importanti. Puoi anche spegnerla del tutto.
 
 **Resoconto**
 Carica delle ultime 24 ore, consigli sulla ricarica, consumo stimato per app e quanto hai recuperato chiudendo quelle inutili.
@@ -63,7 +68,7 @@ Scrivi in italiano: «oggi sto a casa», «torno alle 19», «quanto mi dura?»,
 
 ### Dalla release
 
-1. Scarica `Flux-1.0.zip` dalla [pagina delle release](https://github.com/Toto-exe/Flux/releases/latest) e decomprimilo.
+1. Scarica `Flux-1.1.zip` dalla [pagina delle release](https://github.com/Toto-exe/Flux/releases/latest) e decomprimilo.
 2. Sposta `Flux.app` in Applicazioni e aprila.
 3. L'app non è notarizzata da Apple, quindi la prima volta macOS la blocca. Vai in **Impostazioni di Sistema → Privacy e sicurezza** e premi **Apri comunque**. Fallo solo se hai scaricato il file da questo repository.
 4. Clic destro sulla scrivania → **Modifica widget** → **Flux**.
@@ -78,12 +83,12 @@ cd Flux
 ./installa.command
 ```
 
-Lo script compila l'app, la installa in `~/Applications` e la apre.
+Lo script compila l'app, la installa in Applicazioni e la apre.
 
 ## Permessi e impostazioni che Flux modifica
 
 - **Avvio al login:** al primo avvio si aggiunge da sola. Si disattiva in Preferenze → Apri all'avvio.
-- **Notifiche:** facoltative.
+- **Notifiche:** facoltative. L'app non è firmata con un certificato Apple e macOS può rifiutarle: in quel caso quello che Flux fa lo leggi in chat con «cosa hai fatto?».
 - **Risparmio energia:** si attiva da **Preferenze → Attiva** e chiede la password del Mac una sola volta. Crea `/etc/sudoers.d/batteriasana`, che permette di eseguire senza password solo alcuni comandi `pmset`: modalità energia, spegnimento dello schermo e Power Nap. Non tocca la luminosità. In alternativa c'è `abilita-energia.command`, che non include Power Nap.
 - **Limite di carica:** Flux non lo cambia direttamente. Lancia i comandi rapidi `Flux 80`, `Flux 90` o `Flux 100`, che devi creare tu in Comandi Rapidi. Senza, imposta il limite dalle impostazioni Batteria di macOS.
 
@@ -118,4 +123,4 @@ In Comandi Rapidi, Spotlight e Siri trovi **Esco**, **Sono a casa**, **Gioco** e
 | `Test/` | Programmi di prova |
 | `tools/` | Generatore del progetto Xcode e dell'icona |
 
-Il progetto è nato come «Batteria Sana»: target, identificativi e cartella dati mantengono quel nome.
+Il progetto è nato come «Batteria Sana»: identificativo dell'app, cartella dati e schema `batteriasana://` mantengono quel nome, così impostazioni e widget restano al loro posto.

@@ -100,8 +100,7 @@ extension Monitor {
         if cleaner.enabled { closing.append("in carica dopo \(cleaner.hours) ore") }
         c.closing = closing.isEmpty ? "La chiusura automatica delle app è spenta."
                                     : "Chiudo le app ferme " + closing.joined(separator: " e ") + "."
-        let running = cleaner.apps.filter { !cleaner.closes($0) }.compactMap(\.localizedName)
-        c.keep = running + ["FineTune", "Stats"].filter { name in !running.contains(name) }
+        c.keep = cleaner.keep.map(KeepList.name)
 
         if let info, let advice {
             c.forecast = "Consiglio di adesso: \(advice.title), \(advice.detail). " + Autonomy.sentence(info, usage: Usage.load())

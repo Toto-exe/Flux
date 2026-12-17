@@ -43,7 +43,7 @@ struct StatoIntent: AppIntent {
     }
 }
 
-struct BatteriaShortcuts: AppShortcutsProvider {
+struct FluxShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: EscoIntent(), phrases: ["Esco con \(.applicationName)"],
                     shortTitle: "Esco", systemImageName: "figure.walk")

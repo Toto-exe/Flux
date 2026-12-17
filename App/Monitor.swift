@@ -22,13 +22,17 @@ final class Monitor: ObservableObject {
     private var settingLimit = false
     private var strict = Strict.on
     private var gaming = Gaming.on
-    private var retryAfter = Date.distantPast
+    /// Limiti che non sono riuscito a impostare, e quando: riprovo il giorno dopo.
+    /// Ogni tentativo sveglia Comandi Rapidi, quindi niente insistenza.
+    private var failed = UserDefaults.standard.dictionary(forKey: "limiteFallito") as? [String: Double] ?? [:] {
+        didSet { UserDefaults.standard.set(failed, forKey: "limiteFallito") }
+    }
     @Published var limit = ChargeLimit.current
     /// 0 = automatico, altrimenti 80, 90 o 100 scelto a mano.
     @Published var limitChoice = UserDefaults.standard.integer(forKey: "limite") {
         didSet {
             UserDefaults.standard.set(limitChoice, forKey: "limite")
-            retryAfter = .distantPast
+            failed = [:]
             refresh()
         }
     }
@@ -140,7 +144,6 @@ final class Monitor: ObservableObject {
             self?.openSettingsIfAsked()
             Activity.shared.handleCloseRequests()
             guard let self, Plan.load() != self.plan || Strict.on != self.strict || Gaming.on != self.gaming else { return }
-            self.retryAfter = .distantPast
             self.refresh()
         }
         source.resume()
@@ -151,7 +154,8 @@ final class Monitor: ObservableObject {
 
     private func applyLimit() {
         let value = wantedLimit
-        guard value != limit, !settingLimit, Date.now > retryAfter else { return }
+        guard value != limit, !settingLimit,
+              Date.now.timeIntervalSince1970 - (failed["\(value)"] ?? 0) > 86400 else { return }
         settingLimit = true
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
@@ -161,7 +165,8 @@ final class Monitor: ObservableObject {
                 guard let self else { return }
                 self.settingLimit = false
                 let ok = t.terminationStatus == 0
-                if ok { ChargeLimit.remember(value) } else { self.retryAfter = .now + 6 * 3600 }
+                if ok { ChargeLimit.remember(value) }
+                self.failed["\(value)"] = ok ? nil : Date.now.timeIntervalSince1970
                 self.limit = ok ? value : nil
                 if !ok { ChargeLimit.remember(nil) }
                 WidgetCenter.shared.reloadAllTimelines()
@@ -242,7 +247,6 @@ final class Monitor: ObservableObject {
         case .needTime: return "A che ora torni? Es. «torno alle 19»"
         case .unknown: return "Non ho capito. Scrivimelo in un altro modo."
         }
-        retryAfter = .distantPast
         refresh()
         WidgetCenter.shared.reloadAllTimelines()
         var reply = advice.map { "\($0.title). \($0.detail)." } ?? "Batteria non disponibile"

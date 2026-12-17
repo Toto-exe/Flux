@@ -212,22 +212,22 @@ struct PreferencesPage: View {
                 ForEach(Diary.recent(4).reversed(), id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
             }
             Section {
-                ForEach(cleaner.apps, id: \.processIdentifier) { app in
-                    Toggle(isOn: Binding(
-                        get: { !cleaner.closes(app) },
-                        set: { cleaner.choices[app.bundleIdentifier ?? ""] = !$0 })) {
-                        HStack(spacing: 8) {
-                            if let icon = app.icon { Image(nsImage: icon).resizable().frame(width: 20, height: 20) }
-                            Text(app.localizedName ?? "?")
-                            Spacer()
-                            Text(cleaner.status(app)).font(.caption).foregroundStyle(.secondary)
-                        }
+                ForEach(cleaner.keep, id: \.self) { id in
+                    HStack(spacing: 8) {
+                        if let icon = KeepList.icon(id) { Image(nsImage: icon).resizable().frame(width: 20, height: 20) }
+                        Text(KeepList.name(id))
+                        Spacer()
+                        Button { cleaner.remove(id) } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.secondary)
+                            .help("Togli dalla lista")
                     }
                 }
+                Button { cleaner.add(KeepList.pick()) } label: { Label("Aggiungi app…", systemImage: "plus") }
             } header: {
-                Text("Lista di app da non chiudere")
+                Text("App da non chiudere mai")
             } footer: {
-                Text("Accendi l'interruttore per le app importanti: restano sempre aperte.")
+                Text("Le scegli tu, anche se sono spente. Le altre vengono chiuse quando non le usi.")
             }
             Section("Generali") {
                 Toggle("Notifiche", isOn: $notifications)

@@ -1,9 +1,10 @@
 import SwiftUI
 import UserNotifications
+import WidgetKit
 import IOKit.pwr_mgt
 
-/// Chiude le app quando non vengono usate da ore.
-/// Guarda solo quale app è in primo piano; non salva né invia nulla.
+/// Chiude le app quando non vengono usate da un po'.
+/// Guarda solo quale app è in primo piano; non invia nulla.
 final class Cleaner: ObservableObject {
     static let shared = Cleaner()
     @Published var enabled = UserDefaults.standard.object(forKey: "chiudi") as? Bool ?? true {
@@ -12,9 +13,13 @@ final class Cleaner: ObservableObject {
     @Published var hours = UserDefaults.standard.object(forKey: "ore") as? Int ?? 3 {
         didSet { UserDefaults.standard.set(hours, forKey: "ore") }
     }
-    /// Scelte dell'utente: identificativo app -> chiudere sì/no.
-    @Published var choices = UserDefaults.standard.dictionary(forKey: "scelte") as? [String: Bool] ?? [:] {
-        didSet { UserDefaults.standard.set(choices, forKey: "scelte") }
+    /// La lista dell'utente: queste app non vengono mai chiuse né rallentate.
+    @Published var keep = Cleaner.loadKeep() {
+        didSet { UserDefaults.standard.set(keep, forKey: "mai") }
+    }
+    /// App della barra in alto che l'utente ha chiuso perché non gli servono.
+    @Published var menuClose = UserDefaults.standard.stringArray(forKey: "barraChiudi") ?? [] {
+        didSet { UserDefaults.standard.set(menuClose, forKey: "barraChiudi") }
     }
     /// A batteria chiude da sola ciò che consuma, senza aspettare ore.
     @Published var auto = UserDefaults.standard.object(forKey: "autoChiudi") as? Bool ?? true {
@@ -22,10 +27,28 @@ final class Cleaner: ObservableObject {
     }
     @Published var lastClosed = ""
     static let games = ["roblox", "steam", "minecraft", "epicgames"]
-    /// Queste non si chiudono mai, qualunque cosa succeda.
-    static func never(_ id: String) -> Bool {
-        ["finetune", "eu.exelban.stats"].contains { id.lowercased().contains($0) }
+    /// La prima volta creo la lista, rispettando le scelte fatte prima.
+    private static func loadKeep() -> [String] {
+        let store = UserDefaults.standard
+        if let list = store.stringArray(forKey: "mai") { return list }
+        let old = store.dictionary(forKey: "scelte") as? [String: Bool] ?? [:]
+        let list = KeepList.first(old: old) { KeepList.url($0) != nil }
+        store.set(list, forKey: "mai")
+        store.set(old.filter(\.value).keys.sorted(), forKey: "barraChiudi")
+        return list
     }
+
+    func kept(_ id: String) -> Bool { KeepList.contains(keep, id) }
+
+    func add(_ urls: [URL]) {
+        for url in urls {
+            guard let id = Bundle(url: url)?.bundleIdentifier, id != Bundle.main.bundleIdentifier else { continue }
+            if !kept(id) { keep.append(id) }
+            menuClose.removeAll { $0 == id }
+        }
+    }
+
+    func remove(_ id: String) { keep.removeAll { $0 == id } }
     private var lastUsed: [pid_t: Date] = [:]
     private var observers: [NSObjectProtocol] = []
     private var sleptAt: Date?
@@ -55,18 +78,8 @@ final class Cleaner: ObservableObject {
                 }
                 self.lastUsed[app.processIdentifier] =
                     name == NSWorkspace.didTerminateApplicationNotification ? nil : .now
-                self.objectWillChange.send()
             })
         }
-    }
-
-    /// Da quanto non uso l'app.
-    func status(_ app: NSRunningApplication) -> String {
-        if app.isActive { return "in uso" }
-        guard let date = lastUsed[app.processIdentifier] else { return "aperta" }
-        let minutes = Int(Date.now.timeIntervalSince(date) / 60)
-        if minutes < 1 { return "usata ora" }
-        return minutes < 60 ? "ferma da \(minutes) min" : "ferma da \(minutes / 60)h \(minutes % 60)m"
     }
 
     var apps: [NSRunningApplication] {
@@ -79,32 +92,40 @@ final class Cleaner: ObservableObject {
         }
     }
 
-    /// Di base chiude tutte le app tranne quelle che devono restare attive
-    /// (musica, messaggi, chiamate, Claude).
+    /// Chiude tutte le app tranne quelle nella lista dell'utente.
     func closes(_ app: NSRunningApplication) -> Bool {
         guard let id = app.bundleIdentifier else { return false }
-        if Self.never(id) { return false }
-        if let choice = choices[id] { return choice }
-        let keep = ["anthropic", "com.apple.music", "spotify", "podcasts", "com.apple.mail", "mobilesms",
-                    "whatsapp", "telegram", "slack", "discord", "zoom", "teams", "facetime",
-                    // lavori lunghi in sottofondo: non vanno interrotti
-                    "com.apple.terminal", "iterm", "xcode", "finalcut", "logic"]
-        return !keep.contains { id.lowercased().contains($0) }
+        return !kept(id)
     }
 
-    /// App che stanno impedendo lo stop: riproducono, registrano o scaricano qualcosa.
+    /// App che stanno tenendo sveglio il Mac: riproducono, registrano o scaricano qualcosa.
+    /// Le attività brevi di sottofondo non contano, altrimenti l'app non risulta mai ferma.
     func busyApps() -> Set<pid_t> {
         var result: Unmanaged<CFDictionary>?
         guard IOPMCopyAssertionsByProcess(&result) == kIOReturnSuccess,
               let all = result?.takeRetainedValue() as? [NSNumber: [[String: Any]]] else { return [] }
         var busy: Set<pid_t> = []
         for (pid, assertions) in all {
-            busy.insert(pid.int32Value)
             for a in assertions {
-                if let owner = a["AssertionOnBehalfOfPID"] as? Int { busy.insert(pid_t(owner)) }
+                guard (a["AssertType"] as? String ?? "").contains("Sleep"),
+                      !(a["AssertName"] as? String ?? "").contains("Shared Background Assertion") else { continue }
+                busy.insert((a["AssertionOnBehalfOfPID"] as? Int).map { pid_t($0) } ?? pid.int32Value)
             }
         }
+        // Spesso è un processo ausiliario a lavorare (audio del browser): vale per tutta la sua app.
+        let folders = Set(busy.compactMap(Self.appFolder))
+        for app in NSWorkspace.shared.runningApplications {
+            if let path = app.bundleURL?.path, folders.contains(path) { busy.insert(app.processIdentifier) }
+        }
         return busy
+    }
+
+    /// La cartella .app più esterna che contiene il processo.
+    private static func appFolder(_ pid: pid_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: 4096)
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        let path = String(cString: buffer)
+        return path.range(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" }
     }
 
     /// Da quanti secondi non uso l'app.
@@ -113,7 +134,6 @@ final class Cleaner: ObservableObject {
     }
 
     func check() {
-        objectWillChange.send()   // aggiorna i minuti mostrati
         remember()
         let busy = busyApps()
         for app in apps {
@@ -128,11 +148,20 @@ final class Cleaner: ObservableObject {
             if app.isActive || lastUsed[pid] == nil || (!game && busy.contains(pid)) { lastUsed[pid] = .now; continue }
             guard enabled, closes(app), !(game && Gaming.on),
                   Date.now.timeIntervalSince(lastUsed[pid]!) > Double(hours) * 3600 else { continue }
-            lastUsed[pid] = .now   // se rifiuta di chiudersi, riprovo più tardi
-            guard app.terminate() else { continue }
-            let name = app.localizedName ?? "App"
-            Diary.add("Chiusa \(name): non usata da \(hours) ore")
-            closed(name, pid: pid, why: "non usata da \(hours) ore")
+            quit(app, why: "non usata da \(hours) ore")
+        }
+    }
+
+    /// Chiusura gentile: dico «chiusa» solo dopo aver visto che lo è davvero.
+    func quit(_ app: NSRunningApplication, why: String) {
+        let pid = app.processIdentifier, name = app.localizedName ?? "App"
+        lastUsed[pid] = .now   // se rifiuta di chiudersi (per salvare), riprovo più tardi
+        guard app.terminate() else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard app.isTerminated || kill(pid, 0) != 0 else { return }
+            Diary.add("Chiusa \(name): \(why)")
+            self?.closed(name, pid: pid, why: why)
+            WidgetCenter.shared.reloadAllTimelines()
         }
     }
 

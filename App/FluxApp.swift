@@ -89,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 }
 
 @main
-struct BatteriaSanaApp: App {
+struct FluxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     // L'icona nella barra dei menu c'è solo se l'utente la accende.

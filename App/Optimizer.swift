@@ -1,8 +1,8 @@
 import AppKit
-import WidgetKit
 
 /// Lavora sempre in sottofondo, a batteria o con "Esco", senza chiedere niente:
-/// chiude le app ferme da 15 minuti (10 con Esco) e, prima di allora, l'AI può rallentarle.
+/// chiude le app ferme da 15 minuti (10 con Esco) e, prima di allora, rallenta quelle che lavorano.
+/// Controlla anche i processi di macOS rimasti bloccati al massimo.
 /// Rallentare è reversibile: l'app torna normale appena la riapro o attacco il caricatore.
 final class Optimizer {
     static let shared = Optimizer()
@@ -17,9 +17,7 @@ final class Optimizer {
 
     private var slowed: [pid_t: [pid_t]] = [:]
     private var lastRun = Date.distantPast
-    private var lastAsk = Date.distantPast
-    private var lastSignature = ""
-    private var working = false
+    private var stuck = Stuck()
     /// Giochi rimasti accesi senza finestra: da quando.
     private var hiddenSince: [String: Date] = [:]
     private var observer: NSObjectProtocol?
@@ -64,7 +62,7 @@ final class Optimizer {
             return
         }
         // Ogni 2 minuti basta: deve costare meno di quello che fa risparmiare.
-        guard !working, Date.now.timeIntervalSince(lastRun) >= 110 else { return }
+        guard Date.now.timeIntervalSince(lastRun) >= 110 else { return }
         lastRun = .now
 
         let limit: TimeInterval = saving ? 600 : 900
@@ -72,38 +70,40 @@ final class Optimizer {
         let stats = Self.processes()
         closeHiddenGames(stats, after: limit)
         closeUnwantedMenuBar(after: limit)
+        tame(stats)
 
-        var others: [Candidate] = []
         for app in Cleaner.shared.apps where !app.isActive && Cleaner.shared.closes(app) {
             let pid = app.processIdentifier
             let game = Self.isGame(app.bundleIdentifier)
-            // I giochi tengono sveglio il Mac anche in sottofondo: per loro non conta.
-            guard !(game && Gaming.on), game || !busy.contains(pid), let bundle = app.bundleURL?.path else { continue }
+            guard !(game && Gaming.on), let bundle = app.bundleURL?.path else { continue }
             let own = stats.filter { $0.path.hasPrefix(bundle + "/") }
+            // I giochi tengono sveglio il Mac anche in sottofondo: per loro non conta.
+            guard game || !busy.contains(pid) else { continue }
             let cpu = Int(own.reduce(0) { $0 + $1.cpu })
             let idle = Cleaner.shared.idle(app)
             let candidate = Candidate(app: app, name: app.localizedName ?? "App", cpu: cpu, idle: idle,
                                       pids: own.map(\.pid))
             if idle >= limit {
-                close(candidate, why: "non la usavi da \(Int(idle / 60)) minuti")
+                restore(pid)
+                Cleaner.shared.quit(app, why: "non la usavi da \(Int(idle / 60)) minuti")
             } else if idle >= (saving ? 60 : 120) && cpu >= 5 {
-                others.append(candidate)
+                // Lavora mentre faccio altro: core a basso consumo finché non ci torno.
+                slowDown(candidate)
             }
         }
-        others = Array(others.prefix(6))
-        guard !others.isEmpty else { return }
+    }
 
-        // Interrogo l'AI solo se la situazione è cambiata, o dopo un quarto d'ora.
-        let signature = others.map { "\($0.name)\($0.cpu / 20)\(Int($0.idle) / 600)" }.joined() + "\(saving)"
-        guard signature != lastSignature || Date.now.timeIntervalSince(lastAsk) > 900 else { return }
-        lastSignature = signature
-        lastAsk = .now
-        working = true
-        let lines = others.map { "\($0.name): CPU \($0.cpu)%, non usata da \(Int($0.idle / 60)) minuti" }
-        Task { @MainActor in
-            let answer = await Judge.decide(level: info.level, saving: saving, apps: lines)
-            self.apply(answer ?? [:], to: others)
-            self.working = false
+    private func tame(_ stats: [(pid: pid_t, cpu: Double, path: String)]) {
+        for action in stuck.check(stats) {
+            if action.restart {
+                guard kill(action.pid, SIGTERM) == 0 else { continue }
+                Diary.add("Riavviato \(action.name): era bloccato al massimo")
+            } else {
+                guard setpriority(PRIO_DARWIN_PROCESS, id_t(action.pid), PRIO_DARWIN_BG) == 0 else { continue }
+                slowed[action.pid] = [action.pid]
+                saveSlowed()
+                Diary.add("Rallentato \(action.name): lavorava al massimo")
+            }
         }
     }
 
@@ -152,21 +152,12 @@ final class Optimizer {
     /// App della barra in alto che ho detto di non usare.
     private func closeUnwantedMenuBar(after limit: TimeInterval) {
         for app in NSWorkspace.shared.runningApplications where app.activationPolicy != .regular && !app.isActive {
-            guard let id = app.bundleIdentifier, Cleaner.shared.choices[id] == true, !Cleaner.never(id),
+            guard let id = app.bundleIdentifier, Cleaner.shared.menuClose.contains(id), !Cleaner.shared.kept(id),
                   !Self.isGame(id), Date.now.timeIntervalSince(app.launchDate ?? .now) >= limit else { continue }
             let name = app.localizedName ?? id, pid = app.processIdentifier
             Task { @MainActor in
                 let result = await Activity.shared.close(pid, why: "hai detto che non ti serve")
                 if result.ok { Cleaner.shared.closed(name, pid: pid, why: "hai detto che non ti serve") }
-            }
-        }
-    }
-
-    /// L'AI sceglie cosa rallentare; chi consuma tanto viene rallentato comunque.
-    private func apply(_ answer: [Int: String], to candidates: [Candidate]) {
-        for (index, c) in candidates.enumerated() where !c.app.isActive && !c.app.isTerminated {
-            if answer[index] == "rallenta" || (answer[index] == nil && c.cpu >= 15) || c.cpu >= 40 {
-                slowDown(c)
             }
         }
     }
@@ -178,14 +169,6 @@ final class Optimizer {
         slowed[pid] = c.pids
         saveSlowed()
         if new { Diary.add("Rallentata \(c.name) (CPU \(c.cpu)%)") }
-    }
-
-    private func close(_ c: Candidate, why: String) {
-        restore(c.app.processIdentifier)
-        guard c.app.terminate() else { return }
-        Diary.add("Chiusa \(c.name): \(why)")
-        Cleaner.shared.closed(c.name, pid: c.app.processIdentifier, why: why)
-        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private static func processes() -> [(pid: pid_t, cpu: Double, path: String)] {

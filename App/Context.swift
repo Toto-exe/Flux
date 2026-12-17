@@ -10,7 +10,7 @@ struct ChatContext {
     var saving = false               // risparmio di "Esco"
     var energy = ""                  // come gestisce la modalità energia
     var closing = ""                 // chiusura automatica delle app
-    var keep: [String] = []          // app da non chiudere
+    var keep: [String] = []          // lista dell'utente: app da non chiudere
     var forecast = ""                // consiglio e stima del momento
     var tips: [String] = []          // cosa è spento e aiuterebbe l'autonomia
 
@@ -27,7 +27,7 @@ struct ChatContext {
     }
 
     var keepSentence: String {
-        keep.isEmpty ? "Non chiudo mai FineTune e Stats."
+        keep.isEmpty ? "La tua lista di app da non chiudere è vuota: le scegli in Preferenze."
                      : "Non chiudo mai: " + keep.joined(separator: ", ") + "."
     }
 

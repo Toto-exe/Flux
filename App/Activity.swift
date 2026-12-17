@@ -60,7 +60,9 @@ final class Activity: ObservableObject {
     /// Avvisa se un processo di sistema resta al massimo per circa 6 minuti.
     private func warnHog(_ new: TopApp?) {
         hogCount = new != nil && new?.name == hog?.name ? hogCount + 1 : 0
-        guard hogCount == 2, let new, Prefs.bool("notifiche", true) else { return }
+        // Di quelli che so sistemare da solo non avviso.
+        guard hogCount == 2, let new, !(Cleaner.shared.auto && Stuck.knows(new.name)),
+              Prefs.bool("notifiche", true) else { return }
         let content = UNMutableNotificationContent()
         content.title = "macOS sta consumando molto"
         content.body = "Il processo \(new.name) lavora al massimo. Di solito si ferma da solo; se continua, riavvia il Mac."
@@ -124,7 +126,7 @@ final class Activity: ObservableObject {
         }
         let name = app.localizedName ?? "L'app", id = app.bundleIdentifier ?? ""
         let menuBar = app.activationPolicy != .regular
-        if Cleaner.never(id) { return report(false, "\(name) la tengo sempre aperta.") }
+        if Cleaner.shared.kept(id) { return report(false, "\(name) è nella tua lista: la tengo aperta.") }
         var closed = false
         if app.terminate() { closed = await gone(app, pid) }
         // Alcune app della barra in alto (Ollama) rifiutano l'uscita: lì non ci sono documenti da salvare.
@@ -134,7 +136,7 @@ final class Activity: ObservableObject {
         }
         guard closed else { return report(false, "✗ \(name) è ancora aperta: forse chiede di salvare.") }
         // Se chiudo un'app della barra in alto, vuol dire che non mi serve: me lo ricordo.
-        if menuBar, !id.isEmpty { Cleaner.shared.choices[id] = true }
+        if menuBar, !id.isEmpty, !Cleaner.shared.menuClose.contains(id) { Cleaner.shared.menuClose.append(id) }
         Diary.add("Chiusa \(name): \(why)")
         Report.shared.closed(pid)
         forget(pid)

@@ -36,7 +36,8 @@ enum Diagnosis {
             guard let url = app.bundleURL, let id = app.bundleIdentifier, let name = app.localizedName,
                   url.path.hasPrefix("/Applications/") || url.path.hasPrefix(home),
                   !url.path.contains("/Contents/"), !url.path.hasSuffix(".appex"),
-                  !essential.contains(where: { id.lowercased().contains($0) }) else { return nil }
+                  !essential.contains(where: { id.lowercased().contains($0) }),
+                  !Cleaner.shared.kept(id) else { return nil }
             let cpu = lines.filter { $0.path.hasPrefix(url.path + "/") }.reduce(0) { $0 + $1.cpu }
             let opened = MDItemCreateWithURL(nil, url as CFURL)
                 .flatMap { MDItemCopyAttribute($0, kMDItemLastUsedDate) as? Date }

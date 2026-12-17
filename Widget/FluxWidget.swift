@@ -102,7 +102,7 @@ struct Provider: TimelineProvider {
     }
 }
 
-struct BatteriaView: View {
+struct FluxView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var mode
     let entry: Entry
@@ -161,10 +161,11 @@ struct BatteriaView: View {
 }
 
 @main
-struct BatteriaWidget: Widget {
+struct FluxWidget: Widget {
     var body: some WidgetConfiguration {
+        // Il nome interno resta quello di prima: cambiandolo sparirebbero i widget già sulla scrivania.
         StaticConfiguration(kind: "BatteriaSana", provider: Provider()) { entry in
-            BatteriaView(entry: entry)
+            FluxView(entry: entry)
                 // Un clic sul resto del widget non deve aprire nulla.
                 .widgetURL(URL(string: "batteriasana://niente"))
         }
