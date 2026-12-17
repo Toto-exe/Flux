@@ -8,19 +8,19 @@
 
 <p align="center">
   <a href="https://github.com/Toto-exe/Flux/releases/latest">Scarica l'ultima versione</a>
-  · macOS 26 o successivo · interfaccia in italiano
+  · MacOS 26 o successivo · interfaccia in Italiano
 </p>
 
-Flux vive in sottofondo e in un widget sulla scrivania. Dice quando caricare, quanto può ancora durare la batteria e, quando serve, chiude o rallenta quello che non stai usando.
+Flux rimane in background e in un widget sulla scrivania. Suggerisce quando caricare, stima quanto può ancora durare la batteria e, quando serve, chiude o rallenta quello che non stai usando.
 
 ![Il widget di Flux in diversi stili e stati](docs/widget.png)
 
-*Immagini generate con dati di esempio.*
+*Le immagini sottostanti sono state generate con dati di esempio.*
 
 ## Cosa fa
 
 **Widget (piccolo e medio)**
-- Percentuale, autonomia rimanente e un consiglio breve.
+- Percentuale, autonomia rimanente e un breve consiglio.
 - In carica: «Carica lenta» sotto i 60 W, «Carica a N W» da 60 a 89 W, da 90 W in su «quanto dureresti se stacchi» con i watt.
 - Un cerchietto gira accanto all'autonomia mentre viene ricalcolata.
 - Tasti Casa, Esco, Gioco, Chat e l'ingranaggio per le impostazioni; un clic sul resto del widget apre l'app. Il widget medio mostra anche le app che consumano, con una ✕ per chiuderle.
