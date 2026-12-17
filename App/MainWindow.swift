@@ -1,0 +1,241 @@
+import SwiftUI
+import WidgetKit
+
+enum MainWindow {
+    private static var window: NSWindow?
+    private static var closeObserver: NSObjectProtocol?
+
+    static func show() {
+        AppDelegate.closeChat()
+        if window == nil {
+            let new = NSWindow(contentViewController: NSHostingController(rootView: MainView()))
+            new.title = "Flux"
+            new.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+            new.isReleasedWhenClosed = false
+            new.center()
+            window = new
+            // Alla chiusura libero la finestra per occupare meno memoria.
+            closeObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: new, queue: .main) { _ in
+                    DispatchQueue.main.async {
+                        window?.contentViewController = nil
+                        window = nil
+                        if let observer = closeObserver { NotificationCenter.default.removeObserver(observer) }
+                        closeObserver = nil
+                    }
+                }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}
+
+struct MainView: View {
+    enum Page: String, CaseIterable, Identifiable {
+        case widget = "Widget", report = "Resoconto", chat = "Chat", preferences = "Preferenze", logo = "Logo"
+        var id: String { rawValue }
+        var symbol: String {
+            switch self {
+            case .widget: "square.grid.2x2"
+            case .report: "chart.bar"
+            case .chat: "bubble.left"
+            case .preferences: "slider.horizontal.3"
+            case .logo: "water.waves"
+            }
+        }
+    }
+    @State private var page: Page = Energy.shared.allowed ? .widget : .preferences
+
+    var body: some View {
+        NavigationSplitView {
+            List(Page.allCases, selection: $page) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+                .navigationSplitViewColumnWidth(170)
+        } detail: {
+            Group {
+                switch page {
+                case .widget: WidgetPage()
+                case .report: ReportPage()
+                case .chat: ChatPage()
+                case .preferences: PreferencesPage()
+                case .logo: LogoPage()
+                }
+            }
+            .navigationTitle(page.rawValue)
+        }
+        .frame(width: 620, height: 520)
+    }
+}
+
+struct WidgetPage: View {
+    @State private var style = Style.load()
+    @State private var alert = false
+
+    private var level: Int { alert ? 14 : Monitor.shared.info?.level ?? 80 }
+    private var advice: Advice {
+        alert ? Advice(title: "Carica ora", detail: "Sei sotto il 20%", tone: .bad)
+              : Monitor.shared.advice ?? Advice(title: "Tutto bene", detail: "Anteprima", tone: .good)
+    }
+
+    private func preview(wide: Bool) -> some View {
+        let onColor = style.paint(advice.tone) == "pieno"
+        return BatteryCard(level: level, plugged: !alert && (Monitor.shared.info?.plugged ?? false), advice: advice,
+                           autonomy: alert ? "≈ 1h 10 rimaste" : Monitor.shared.info.map { Autonomy.short($0, usage: Usage.load()) } ?? "",
+                           clock: alert ? "1:10" : Monitor.shared.info.map { Autonomy.clock($0, usage: Usage.load()) } ?? "",
+                           chargeWatts: alert ? nil : Monitor.shared.info?.chargeWatts,
+                           style: style, wide: wide, apps: TopApp.load(), onColor: onColor,
+                           keys: { KeyRow(color: $0, named: !style.hideKeyNames) }, close: { _ in CloseMark() })
+            .padding(14)
+            .frame(width: wide ? 345 : 170, height: 170)
+            .background(CardBackground(style: style, tone: advice.tone, level: level))
+            .clipShape(RoundedRectangle(cornerRadius: 22))
+            .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+    }
+
+    @State private var wide = false
+
+    var body: some View {
+        Form {
+            Section {
+                HStack { Spacer(); preview(wide: wide); Spacer() }
+                    .padding(.vertical, 6)
+                Picker("Anteprima", selection: $wide) {
+                    Text("Piccolo").tag(false)
+                    Text("Medio").tag(true)
+                }
+                .pickerStyle(.segmented)
+                Toggle("Prova come appare quando c'è un allarme", isOn: $alert)
+            }
+            Section("Stile") {
+                Picker("Disegno", selection: $style.layout) {
+                    Text("Impatto").tag("impatto")
+                    Text("Anello").tag("anello")
+                    Text("Barra").tag("barra")
+                }
+                .pickerStyle(.segmented)
+                Picker("Sfondo", selection: $style.background) {
+                    Text("Vetro").tag("vetro")
+                    Text("Sfumato").tag("sfumato")
+                    Text("Colore pieno").tag("pieno")
+                }
+                .pickerStyle(.segmented)
+                Picker("Colore di Flux", selection: $style.accent) {
+                    ForEach(Style.accents, id: \.self) { Text(Style.name($0)).tag($0) }
+                }
+                Picker("Numero grande", selection: $style.hero) {
+                    Text("Carica %").tag("percento")
+                    Text("Tempo rimasto").tag("tempo")
+                }
+                .pickerStyle(.segmented)
+            }
+            Section("Dettagli") {
+                Picker("Spessore del numero", selection: $style.weight) {
+                    Text("Sottile").tag("sottile")
+                    Text("Medio").tag("medio")
+                    Text("Pieno").tag("pieno")
+                }
+                .pickerStyle(.segmented)
+                Picker("Barra", selection: $style.barStyle) {
+                    Text("Normale").tag("normale")
+                    Text("Sottile").tag("sottile")
+                    Text("Nessuna").tag("nessuna")
+                }
+                .pickerStyle(.segmented)
+            }
+            Section("Cosa mostrare") {
+                Toggle("Allarme a tutto colore quando è importante", isOn: $style.alarm)
+                Toggle("Seconda riga (autonomia)", isOn: $style.showTime)
+                Toggle("Frase di consiglio", isOn: $style.showDetail)
+                Toggle("Tasti Casa, Esco, Gioco, Chat", isOn: $style.showKeys)
+                Toggle("Nascondi i nomi dei tasti (solo icone)", isOn: $style.hideKeyNames)
+                Toggle("App che consumano (widget medio)", isOn: $style.showApps)
+            }
+            Text("Per aggiungerlo: clic destro sulla scrivania, Modifica widget, Flux. Trovi la misura piccola e media.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .formStyle(.grouped)
+        .onChange(of: style) { _, new in
+            new.save()
+            WidgetCenter.shared.reloadAllTimelines()
+            StatusBar.shared.apply()
+        }
+    }
+}
+
+struct ChatPage: View {
+    @AppStorage("chatOpacita") private var opacity = 0.75
+    @AppStorage("chatTasti") private var chips = true
+    @AppStorage("chatAnimazioni") private var animations = true
+
+    var body: some View {
+        Form {
+            Slider(value: $opacity, in: 0.4...1) { Text("Opacità dello sfondo") }
+            Toggle("Tasti rapidi Casa, Esco, Gioco", isOn: $chips)
+            Toggle("Animazioni dei messaggi", isOn: $animations)
+            Button("Apri la chat") { AppDelegate.ask() }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct PreferencesPage: View {
+    @ObservedObject private var monitor = Monitor.shared
+    @ObservedObject private var cleaner = Cleaner.shared
+    @AppStorage("notifiche") private var notifications = true
+    @AppStorage("avvisoStop") private var sleepWarning = true
+
+    var body: some View {
+        Form {
+            Section("Far durare la batteria") {
+                Picker("Limite di carica", selection: $monitor.limitChoice) {
+                    Text("Automatico").tag(0)
+                    Text("80%").tag(80)
+                    Text("90%").tag(90)
+                    Text("100%").tag(100)
+                }
+                if monitor.limit == nil {
+                    Text("Per farlo gestire all'app servono i comandi rapidi «Flux 90» e «Flux 100».")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Button("Impostazioni Batteria di macOS") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            }
+            EnergySection()
+            Section("Chiusura automatica") {
+                Toggle("A batteria chiudi le app ferme da 15 minuti (10 con Esco)", isOn: $cleaner.auto)
+                Toggle("In carica chiudi le app che non uso", isOn: $cleaner.enabled)
+                Picker("Dopo", selection: $cleaner.hours) {
+                    ForEach([1, 2, 3, 4], id: \.self) { Text("\($0) ore").tag($0) }
+                }
+                ForEach(Diary.recent(4).reversed(), id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+            }
+            Section {
+                ForEach(cleaner.apps, id: \.processIdentifier) { app in
+                    Toggle(isOn: Binding(
+                        get: { !cleaner.closes(app) },
+                        set: { cleaner.choices[app.bundleIdentifier ?? ""] = !$0 })) {
+                        HStack(spacing: 8) {
+                            if let icon = app.icon { Image(nsImage: icon).resizable().frame(width: 20, height: 20) }
+                            Text(app.localizedName ?? "?")
+                            Spacer()
+                            Text(cleaner.status(app)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text("Lista di app da non chiudere")
+            } footer: {
+                Text("Accendi l'interruttore per le app importanti: restano sempre aperte.")
+            }
+            Section("Generali") {
+                Toggle("Notifiche", isOn: $notifications)
+                Toggle("Avvisa se un'app impedisce lo stop", isOn: $sleepWarning)
+                Toggle("Apri all'avvio", isOn: Binding(get: { monitor.loginEnabled }, set: { monitor.setLogin($0) }))
+                Button("Esci da Flux") { NSApp.terminate(nil) }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}

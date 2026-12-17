@@ -1,0 +1,6 @@
+#!/bin/sh
+# Uso dal Terminale:  ./batteria esco | casa | gioco | normale
+case "$1" in
+  esco|casa|gioco|normale) open -g "batteriasana://$1" ;;
+  *) echo "Uso: batteria esco | casa | gioco | normale"; exit 1 ;;
+esac
