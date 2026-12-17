@@ -83,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let phrases = ["esco": "esco", "casa": "sto a casa", "gioco": "gioco", "normale": "togli il risparmio"]
         for host in urls.compactMap(\.host) {
             if host == "scrivi" { Self.ask() }
+            if host == "apri" { MainWindow.show() }
             if let phrase = phrases[host] { _ = Monitor.shared.say(phrase) }
         }
     }

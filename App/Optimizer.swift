@@ -1,8 +1,9 @@
 import AppKit
 
 /// Lavora sempre in sottofondo, a batteria o con "Esco", senza chiedere niente:
-/// chiude le app ferme da 15 minuti (10 con Esco) e, prima di allora, rallenta quelle che lavorano.
+/// chiude le app ferme dopo il tempo scelto dall'utente e, prima di allora, rallenta quelle che lavorano.
 /// Controlla anche i processi di macOS rimasti bloccati al massimo.
+/// Una volta l'ora l'AI del Mac guarda le app che non uso (`review`).
 /// Rallentare è reversibile: l'app torna normale appena la riapro o attacco il caricatore.
 final class Optimizer {
     static let shared = Optimizer()
@@ -17,6 +18,8 @@ final class Optimizer {
 
     private var slowed: [pid_t: [pid_t]] = [:]
     private var lastRun = Date.distantPast
+    private var lastReview = Date.now
+    private var reviewing = false
     private var stuck = Stuck()
     /// Giochi rimasti accesi senza finestra: da quando.
     private var hiddenSince: [String: Date] = [:]
@@ -65,7 +68,7 @@ final class Optimizer {
         guard Date.now.timeIntervalSince(lastRun) >= 110 else { return }
         lastRun = .now
 
-        let limit: TimeInterval = saving ? 600 : 900
+        let limit = TimeInterval((saving ? Cleaner.shared.outMinutes : Cleaner.shared.minutes) * 60)
         let busy = Cleaner.shared.busyApps()
         let stats = Self.processes()
         closeHiddenGames(stats, after: limit)
@@ -83,13 +86,57 @@ final class Optimizer {
             let idle = Cleaner.shared.idle(app)
             let candidate = Candidate(app: app, name: app.localizedName ?? "App", cpu: cpu, idle: idle,
                                       pids: own.map(\.pid))
-            if idle >= limit {
+            if idle >= limit && Cleaner.shared.present && !Cleaner.shared.related(app) {
                 restore(pid)
                 Cleaner.shared.quit(app, why: "non la usavi da \(Int(idle / 60)) minuti")
             } else if idle >= (saving ? 60 : 120) && cpu >= 5 {
                 // Lavora mentre faccio altro: core a basso consumo finché non ci torno.
                 slowDown(candidate)
             }
+        }
+    }
+
+    /// Una volta l'ora l'AI guarda le app ferme da almeno un'ora e decide quali chiudere.
+    /// Valgono gli stessi interruttori delle Preferenze e la lista delle app da non chiudere.
+    func review() {
+        guard !reviewing, Date.now.timeIntervalSince(lastReview) >= 3600, let info = BatteryInfo.read() else { return }
+        guard !info.plugged || Strict.on ? Cleaner.shared.auto : Cleaner.shared.enabled else { return }
+        lastReview = .now
+        let apps = unused()
+        guard !apps.isEmpty else { return }
+        let stats = Self.processes()
+        let list = apps.map { app in
+            let folder = (app.bundleURL?.path ?? "-") + "/"
+            return Judge.App(name: app.localizedName ?? "App",
+                             idle: Int(Cleaner.shared.idle(app) / 60),
+                             used: (app.bundleIdentifier.flatMap { Memory.all[$0]?.seconds } ?? 0) / 60,
+                             cpu: Int(stats.filter { $0.path.hasPrefix(folder) }.reduce(0) { $0 + $1.cpu }))
+        }
+        reviewing = true
+        Task { @MainActor in
+            defer { reviewing = false }
+            guard let chosen = await Judge.close(list) else { return }
+            // Mentre l'AI pensava posso aver riaperto qualcosa: ricontrollo.
+            let still = Set(unused().map(\.processIdentifier))
+            let closing = chosen.sorted().filter { still.contains(apps[$0].processIdentifier) }
+            Diary.add("Controllo orario dell'IA: " + (closing.isEmpty
+                ? "nessuna app da chiudere"
+                : "da chiudere " + closing.map { list[$0].name }.joined(separator: ", ")))
+            for i in closing {
+                restore(apps[i].processIdentifier)
+                Cleaner.shared.quit(apps[i], why: "scelta dell'IA, non la usavi da \(list[i].idle) minuti")
+            }
+        }
+    }
+
+    /// Le app aperte che non uso da almeno un'ora e che si possono chiudere.
+    private func unused() -> [NSRunningApplication] {
+        let busy = Cleaner.shared.busyApps()
+        return Cleaner.shared.apps.filter { app in
+            let game = Self.isGame(app.bundleIdentifier)
+            return !app.isActive && Cleaner.shared.present && Cleaner.shared.closes(app)
+                && !Cleaner.shared.related(app) && Cleaner.shared.idle(app) >= 3600
+                && !(game && Gaming.on) && (game || !busy.contains(app.processIdentifier))
         }
     }
 

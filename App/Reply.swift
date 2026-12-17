@@ -96,7 +96,7 @@ extension Monitor {
         }
         if !cleaner.auto { c.tips.append("accendi la chiusura delle app ferme a batteria") }
         var closing: [String] = []
-        if cleaner.auto { closing.append("a batteria dopo 15 minuti (10 con Esco)") }
+        if cleaner.auto { closing.append("a batteria dopo \(cleaner.minutes) minuti (\(cleaner.outMinutes) con Esco)") }
         if cleaner.enabled { closing.append("in carica dopo \(cleaner.hours) ore") }
         c.closing = closing.isEmpty ? "La chiusura automatica delle app è spenta."
                                     : "Chiudo le app ferme " + closing.joined(separator: " e ") + "."

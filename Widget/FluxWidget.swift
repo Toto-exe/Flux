@@ -166,8 +166,8 @@ struct FluxWidget: Widget {
         // Il nome interno resta quello di prima: cambiandolo sparirebbero i widget già sulla scrivania.
         StaticConfiguration(kind: "BatteriaSana", provider: Provider()) { entry in
             FluxView(entry: entry)
-                // Un clic sul resto del widget non deve aprire nulla.
-                .widgetURL(URL(string: "batteriasana://niente"))
+                // Un clic sul resto del widget apre l'app; i tasti fanno solo il loro lavoro.
+                .widgetURL(URL(string: "batteriasana://apri"))
         }
         .configurationDisplayName("Flux")
         .description("Consigli rapidi per la tua batteria.")

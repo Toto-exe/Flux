@@ -2,7 +2,7 @@ import Foundation
 
 /// Quello che la chat sa delle impostazioni. Si rilegge a ogni messaggio, così è sempre aggiornato.
 struct ChatContext {
-    var limitChoice = 0              // 0 = automatico, altrimenti 80, 90 o 100
+    var limitChoice = 0              // 0 = automatico, altrimenti da 80 a 100 (di 5 in 5)
     var limitWanted = 90             // il limite che Flux vuole adesso
     var limitSet: Int?               // quello che è riuscito davvero a impostare
     var mode = "nessun programma per oggi"
@@ -17,7 +17,7 @@ struct ChatContext {
     var limitSentence: String {
         let choice = limitChoice == 0 ? "automatico (\(limitWanted)%)" : "\(limitChoice)%"
         if limitSet == limitWanted { return "Il limite di carica è \(limitWanted)%, impostato da Flux (scelta: \(choice))." }
-        return "In Flux hai scelto il limite \(choice), ma l'app non riesce ad applicarlo: mancano i comandi rapidi «Flux 90» e «Flux 100». "
+        return "In Flux hai scelto il limite \(choice), ma l'app non riesce ad applicarlo: manca il comando rapido «Flux \(limitWanted)». "
             + "Vale quello delle Impostazioni di macOS, alla voce Batteria, che io non posso leggere."
     }
 

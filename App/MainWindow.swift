@@ -182,18 +182,17 @@ struct PreferencesPage: View {
     @ObservedObject private var cleaner = Cleaner.shared
     @AppStorage("notifiche") private var notifications = true
     @AppStorage("avvisoStop") private var sleepWarning = true
+    @AppStorage("chiudiSchede") private var closeTabs = true
 
     var body: some View {
         Form {
             Section("Far durare la batteria") {
                 Picker("Limite di carica", selection: $monitor.limitChoice) {
                     Text("Automatico").tag(0)
-                    Text("80%").tag(80)
-                    Text("90%").tag(90)
-                    Text("100%").tag(100)
+                    ForEach([80, 85, 90, 95, 100], id: \.self) { Text("\($0)%").tag($0) }
                 }
                 if monitor.limit == nil {
-                    Text("Per farlo gestire all'app servono i comandi rapidi «Flux 90» e «Flux 100».")
+                    Text("Per farlo gestire all'app serve il comando rapido «\(ChargeLimit.shortcutName(monitor.wantedLimit))».")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Button("Impostazioni Batteria di macOS") {
@@ -204,11 +203,14 @@ struct PreferencesPage: View {
             }
             EnergySection()
             Section("Chiusura automatica") {
-                Toggle("A batteria chiudi le app ferme da 15 minuti (10 con Esco)", isOn: $cleaner.auto)
+                Toggle("A batteria chiudi le app ferme", isOn: $cleaner.auto)
+                Stepper("A batteria dopo \(cleaner.minutes) minuti", value: $cleaner.minutes, in: 1...180)
+                Stepper("Con Esco dopo \(cleaner.outMinutes) minuti", value: $cleaner.outMinutes, in: 1...180)
                 Toggle("In carica chiudi le app che non uso", isOn: $cleaner.enabled)
-                Picker("Dopo", selection: $cleaner.hours) {
+                Picker("In carica dopo", selection: $cleaner.hours) {
                     ForEach([1, 2, 3, 4], id: \.self) { Text("\($0) ore").tag($0) }
                 }
+                Toggle("Chiudi anche le schede del browser che non c'entrano", isOn: $closeTabs)
                 ForEach(Diary.recent(4).reversed(), id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
             }
             Section {

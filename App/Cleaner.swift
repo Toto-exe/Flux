@@ -21,6 +21,13 @@ final class Cleaner: ObservableObject {
     @Published var menuClose = UserDefaults.standard.stringArray(forKey: "barraChiudi") ?? [] {
         didSet { UserDefaults.standard.set(menuClose, forKey: "barraChiudi") }
     }
+    /// Dopo quanti minuti fermi chiudo a batteria, e con "Esco". Li sceglie l'utente.
+    @Published var minutes = UserDefaults.standard.object(forKey: "minuti") as? Int ?? 15 {
+        didSet { UserDefaults.standard.set(minutes, forKey: "minuti") }
+    }
+    @Published var outMinutes = UserDefaults.standard.object(forKey: "minutiEsco") as? Int ?? 10 {
+        didSet { UserDefaults.standard.set(outMinutes, forKey: "minutiEsco") }
+    }
     /// A batteria chiude da sola ciò che consuma, senza aspettare ore.
     @Published var auto = UserDefaults.standard.object(forKey: "autoChiudi") as? Bool ?? true {
         didSet { UserDefaults.standard.set(auto, forKey: "autoChiudi") }
@@ -50,6 +57,21 @@ final class Cleaner: ObservableObject {
 
     func remove(_ id: String) { keep.removeAll { $0 == id } }
     private var lastUsed: [pid_t: Date] = [:]
+    private var switches: [Relevance.Switch] = []
+    private var previous = ""
+
+    /// Sono al Mac e sto facendo qualcosa.
+    var present: Bool {
+        Relevance.present(quiet: CGEventSource.secondsSinceLastEventType(.combinedSessionState,
+                                                                        eventType: CGEventType(rawValue: ~0)!))
+    }
+
+    /// L'app lavora insieme a quella davanti.
+    func related(_ app: NSRunningApplication) -> Bool {
+        guard let id = app.bundleIdentifier,
+              let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return false }
+        return Relevance.together(id, front, in: switches)
+    }
     private var observers: [NSObjectProtocol] = []
     private var sleptAt: Date?
     private var lastTick = Date.now
@@ -75,6 +97,12 @@ final class Cleaner: ObservableObject {
                       let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
                 if let id = app.bundleIdentifier, app.activationPolicy == .regular {
                     Memory.note(id, name: app.localizedName ?? id)
+                    if name == NSWorkspace.didActivateApplicationNotification && id != self.previous {
+                        if !self.previous.isEmpty {
+                            self.switches = Array((self.switches + [.init(a: self.previous, b: id, date: .now)]).suffix(200))
+                        }
+                        self.previous = id
+                    }
                 }
                 self.lastUsed[app.processIdentifier] =
                     name == NSWorkspace.didTerminateApplicationNotification ? nil : .now
@@ -146,7 +174,7 @@ final class Cleaner: ObservableObject {
             // La prima volta che vedo un'app la considero appena usata.
             // I giochi tengono sveglio il Mac anche in sottofondo: per loro non conta.
             if app.isActive || lastUsed[pid] == nil || (!game && busy.contains(pid)) { lastUsed[pid] = .now; continue }
-            guard enabled, closes(app), !(game && Gaming.on),
+            guard enabled, present, closes(app), !related(app), !(game && Gaming.on),
                   Date.now.timeIntervalSince(lastUsed[pid]!) > Double(hours) * 3600 else { continue }
             quit(app, why: "non usata da \(hours) ore")
         }

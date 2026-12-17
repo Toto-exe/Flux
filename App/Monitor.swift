@@ -28,7 +28,7 @@ final class Monitor: ObservableObject {
         didSet { UserDefaults.standard.set(failed, forKey: "limiteFallito") }
     }
     @Published var limit = ChargeLimit.current
-    /// 0 = automatico, altrimenti 80, 90 o 100 scelto a mano.
+    /// 0 = automatico, altrimenti da 80 a 100 (di 5 in 5) scelto a mano.
     @Published var limitChoice = UserDefaults.standard.integer(forKey: "limite") {
         didSet {
             UserDefaults.standard.set(limitChoice, forKey: "limite")
@@ -195,6 +195,8 @@ final class Monitor: ObservableObject {
         Energy.shared.update()
         Cleaner.shared.check()
         Optimizer.shared.run()
+        Optimizer.shared.review()
+        Tabs.shared.check()
         guard let info, let advice else { return }
 
         let state = "\(info.level) \(info.plugged) \(info.watts ?? 0) \(ProcessInfo.processInfo.isLowPowerModeEnabled) \(Strict.on) \(Gaming.on) "

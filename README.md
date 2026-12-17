@@ -23,7 +23,7 @@ Flux vive in sottofondo e in un widget sulla scrivania. Dice quando caricare, qu
 - Percentuale, autonomia rimanente e un consiglio breve.
 - In carica: «Carica lenta» sotto i 60 W, «Carica a N W» da 60 a 89 W, da 90 W in su «quanto dureresti se stacchi» con i watt.
 - Un cerchietto gira accanto all'autonomia mentre viene ricalcolata.
-- Tasti Casa, Esco, Gioco, Chat e l'ingranaggio per le impostazioni. Il widget medio mostra anche le app che consumano, con una ✕ per chiuderle.
+- Tasti Casa, Esco, Gioco, Chat e l'ingranaggio per le impostazioni; un clic sul resto del widget apre l'app. Il widget medio mostra anche le app che consumano, con una ✕ per chiuderle.
 - Personalizzabile: disegno (Impatto, Anello, Barra), sfondo (vetro, sfumato, colore pieno), colore, numero grande, spessore, barra e cosa mostrare.
 
 **Modalità**
@@ -34,19 +34,41 @@ Flux vive in sottofondo e in un widget sulla scrivania. Dice quando caricare, qu
 | **Gioco** | Si somma a Casa o a Esco, dura 3 ore e non chiude i giochi. |
 
 **Chiusura e rallentamento automatici**
-- A batteria chiude le app ferme da 15 minuti (10 con Esco), senza chiedere. In carica, dopo il numero di ore scelto (3 di base).
-- Prima della chiusura rallenta le app che lavorano in sottofondo; tornano normali appena le riapri.
-- Non tocca le app della lista **App da non chiudere mai**, che scegli tu in Preferenze con «Aggiungi app…», anche se sono spente. La prima volta Flux ci mette quelle installate di musica, messaggi e chiamate, Claude, Terminale, iTerm, Xcode, Final Cut, Logic, FineTune e Stats: puoi toglierle.
+
+| Situazione | Dopo quanto chiude un'app ferma | Si cambia in Preferenze |
+|---|---|---|
+| A batteria | 15 minuti | da 1 a 180 minuti |
+| Con **Esco** | 10 minuti | da 1 a 180 minuti |
+| In carica | 3 ore | da 1 a 4 ore |
+
+- Chiude senza chiedere, ma solo mentre stai usando il Mac (tastiera o mouse negli ultimi 5 minuti).
+- Tiene le app che lavorano con quella davanti: quelle tra cui sei passato almeno 3 volte nelle ultime 2 ore.
+- Prima di chiudere, a batteria, rallenta le app che lavorano in sottofondo; tornano normali appena le riapri.
 - Le app che riproducono, registrano o scaricano sono considerate in uso (i giochi no).
 - I processi di Roblox, Steam, Minecraft ed Epic rimasti in sottofondo senza finestra vengono terminati.
+- Una volta l'ora l'IA del Mac guarda le app ferme da almeno un'ora e decide se chiuderle. In carica può quindi chiuderne una prima delle ore scelte. Oltre a qui, l'IA lavora solo nella chat.
+
+**Schede del browser**
+
+In Safari, Chrome, Brave ed Edge, con gli stessi tempi, chiude le schede ferme che non c'entrano con quello che stai facendo. Restano aperte:
+- la scheda attiva di ogni finestra e l'ultima rimasta in una finestra;
+- quelle dello stesso sito, o con una parola in comune nel titolo, rispetto a ciò che hai guardato nell'ultima mezz'ora;
+- documenti, posta, calendario, chiamate, pagamenti e pagine di modifica riconosciuti dall'indirizzo;
+- tutto il browser, se sta riproducendo audio o è nella tua lista.
+
+L'indirizzo di ogni scheda chiusa resta nel diario di Flux. La funzione si spegne in Preferenze.
+
+**App da non chiudere mai**
+
+La lista la scegli tu in Preferenze con «Aggiungi app…», anche per le app spente. La prima volta Flux ci mette quelle installate di musica, messaggi e chiamate, Claude, Terminale, iTerm, Xcode, Final Cut, Logic, FineTune e Stats: puoi toglierle.
+
+> [!WARNING]
+> La chiusura di app e schede è attiva fin dal primo avvio. Salva i tuoi lavori e aggiungi alla lista quello che è importante. Flux non vede se in una pagina hai scritto qualcosa senza inviarlo: quel testo, chiudendo la scheda, si perde.
 
 **Processi di macOS bloccati**
 A batteria (o con Esco), se uno di questi resta al massimo per almeno quattro minuti, Flux interviene senza chiedere, al massimo una volta l'ora:
 - `siriactionsd` (Comandi Rapidi e Siri) viene riavviato; un comando rapido lungo in esecuzione in quel momento si interrompe.
 - `mediaanalysisd`, `photoanalysisd`, `suggestd` e `corespotlightd` vengono solo spostati sui core a basso consumo.
-
-> [!WARNING]
-> La chiusura automatica è attiva fin dal primo avvio. Salva i tuoi lavori e, in **Preferenze → App da non chiudere mai**, aggiungi quelle importanti. Puoi anche spegnerla del tutto.
 
 **Resoconto**
 Carica delle ultime 24 ore, consigli sulla ricarica, consumo stimato per app e quanto hai recuperato chiudendo quelle inutili.
@@ -68,6 +90,9 @@ Scrivi in italiano: «oggi sto a casa», «torno alle 19», «quanto mi dura?»,
 
 ### Dalla release
 
+> [!NOTE]
+> Il pacchetto pronto è la versione 1.1. Il controllo orario dell'IA, la chiusura delle schede, i tempi personalizzabili, i limiti 85% e 95% e il clic sul widget sono nella 1.2: per ora si ottengono compilando dai sorgenti.
+
 1. Scarica `Flux-1.1.zip` dalla [pagina delle release](https://github.com/Toto-exe/Flux/releases/latest) e decomprimilo.
 2. Sposta `Flux.app` in Applicazioni e aprila.
 3. L'app non è notarizzata da Apple, quindi la prima volta macOS la blocca. Vai in **Impostazioni di Sistema → Privacy e sicurezza** e premi **Apri comunque**. Fallo solo se hai scaricato il file da questo repository.
@@ -88,13 +113,15 @@ Lo script compila l'app, la installa in Applicazioni e la apre.
 ## Permessi e impostazioni che Flux modifica
 
 - **Avvio al login:** al primo avvio si aggiunge da sola. Si disattiva in Preferenze → Apri all'avvio.
+- **Controllo del browser:** per le schede macOS chiede il permesso di controllare ogni browser. Se non lo dai, Flux non le tocca. L'app è firmata in locale, quindi dopo un aggiornamento la richiesta può ripresentarsi.
 - **Notifiche:** facoltative. L'app non è firmata con un certificato Apple e macOS può rifiutarle: in quel caso quello che Flux fa lo leggi in chat con «cosa hai fatto?».
 - **Risparmio energia:** si attiva da **Preferenze → Attiva** e chiede la password del Mac una sola volta. Crea `/etc/sudoers.d/batteriasana`, che permette di eseguire senza password solo alcuni comandi `pmset`: modalità energia, spegnimento dello schermo e Power Nap. Non tocca la luminosità. In alternativa c'è `abilita-energia.command`, che non include Power Nap.
-- **Limite di carica:** Flux non lo cambia direttamente. Lancia i comandi rapidi `Flux 80`, `Flux 90` o `Flux 100`, che devi creare tu in Comandi Rapidi. Senza, imposta il limite dalle impostazioni Batteria di macOS.
+- **Limite di carica:** Flux non lo cambia direttamente. Lancia i comandi rapidi `Flux 80`, `Flux 85`, `Flux 90`, `Flux 95` o `Flux 100`, che devi creare tu in Comandi Rapidi. Senza, imposta il limite dalle impostazioni Batteria di macOS.
 
 ## Privacy
 
 - Impostazioni, resoconto e abitudini d'uso delle app restano sul Mac.
+- Per le schede Flux legge indirizzi e titoli sul Mac, senza inviarli. Nel diario scrive solo quelle che chiude.
 - Le domande libere in chat usano il modello Apple sul dispositivo. Se sul Mac è disponibile il comando `fm` di macOS e ne hai accettato le condizioni, vengono invece inviate a **Apple Private Cloud Compute**, insieme ai dati di batteria, app più pesanti e impostazioni quando la domanda li riguarda.
 - Il pulsante per cercare online apre Google nel browser con il testo della domanda.
 
