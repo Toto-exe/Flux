@@ -33,6 +33,8 @@ Flux rimane in background e in un widget sulla scrivania. Suggerisce quando cari
 | **Esco** | Risparmio energetico rigido finché non lo togli tu; le app ferme si chiudono prima. |
 | **Gioco** | Si somma a Casa o a Esco, dura 3 ore e non chiude i giochi. |
 
+Sotto carica con un alimentatore da 60 W in su il risparmio energetico si spegne, anche con **Esco**; staccando ritorna.
+
 **Chiusura e rallentamento automatici**
 
 | Situazione | Dopo quanto chiude un'app ferma | Si cambia in Preferenze |
@@ -78,7 +80,7 @@ Carica delle ultime 24 ore, consigli sulla ricarica, consumo stimato per app e q
 </p>
 
 **Chat**
-Scrivi in italiano: «oggi sto a casa», «torno alle 19», «quanto mi dura?», «chiudi Roblox», «cosa hai chiuso?».
+Scrivi in italiano: «oggi sto a casa», «torno alle 19», «quanto mi dura?», «chiudi Roblox», «non chiudere Spotify» (la mette nella lista), «puoi richiudere Spotify». Alle domande libere risponde l'IA tenendo conto della conversazione, delle app aperte e delle impostazioni.
 
 ## Requisiti
 
@@ -91,7 +93,7 @@ Scrivi in italiano: «oggi sto a casa», «torno alle 19», «quanto mi dura?»,
 ### Dalla release
 
 > [!NOTE]
-> Il pacchetto pronto è la versione 1.1. Il controllo orario dell'IA, la chiusura delle schede, i tempi personalizzabili, i limiti 85% e 95% e il clic sul widget sono nella 1.2: per ora si ottengono compilando dai sorgenti.
+> Il pacchetto pronto è la versione 1.1. Il controllo orario dell'IA, la chiusura delle schede, i tempi personalizzabili, i limiti 85% e 95%, il clic sul widget, il menu rapido nella barra dei menu (solo icona, senza percentuale), «non chiudere…» in chat e la regola dei 60 W sono nella 1.2: per ora si ottengono compilando dai sorgenti.
 
 1. Scarica `Flux-1.1.zip` dalla [pagina delle release](https://github.com/Toto-exe/Flux/releases/latest) e decomprimilo.
 2. Sposta `Flux.app` in Applicazioni e aprila.
@@ -122,7 +124,7 @@ Lo script compila l'app, la installa in Applicazioni e la apre.
 
 - Impostazioni, resoconto e abitudini d'uso delle app restano sul Mac.
 - Per le schede Flux legge indirizzi e titoli sul Mac, senza inviarli. Nel diario scrive solo quelle che chiude.
-- Le domande libere in chat usano il modello Apple sul dispositivo. Se sul Mac è disponibile il comando `fm` di macOS e ne hai accettato le condizioni, vengono invece inviate a **Apple Private Cloud Compute**, insieme ai dati di batteria, app più pesanti e impostazioni quando la domanda li riguarda.
+- Le domande libere in chat usano il modello Apple sul dispositivo, con app aperte, abitudini d'uso e impostazioni come contesto. Se sul Mac è disponibile il comando `fm` di macOS e ne hai accettato le condizioni, vengono invece inviate a **Apple Private Cloud Compute** insieme alla conversazione recente e, se la domanda riguarda Flux o la batteria, a dati di batteria, app più pesanti e impostazioni (compresa la lista delle app).
 - Il pulsante per cercare online apre Google nel browser con il testo della domanda.
 
 ## Comandi rapidi e Terminale

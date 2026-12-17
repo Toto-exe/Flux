@@ -5,58 +5,49 @@ import FoundationModels
 /// altrimenti quello piccolo che gira sul Mac, anche senza internet.
 @MainActor
 enum Brain {
-    private static var session: LanguageModelSession?
-    private static var turns = 0
+    /// Gli ultimi scambi, per capire le domande che seguono ("e senza uova?").
+    private static var history: [(question: String, answer: String, battery: Bool)] = []
 
-    /// Volutamente senza batteria: altrimenti il modello si rifiuta di parlare d'altro.
     private static let instructions = """
-    Sei un assistente gentile e competente che risponde a qualsiasi domanda: Mac, scuola, lavoro, \
-    cucina, calcoli, consigli di ogni giorno. Rispondi in italiano dando del tu, in modo concreto, \
-    al massimo 5 frasi, senza markdown. Rispondi subito alla domanda, senza premesse. \
-    La cultura generale la conosci: rispondi. Solo meteo, notizie, prezzi e risultati di questi \
-    giorni non puoi saperli. Se non sei sicuro di un dettaglio, dillo.
+    Sei Flux, un assistente competente e gentile. Rispondi a qualsiasi domanda, su qualsiasi argomento: \
+    scuola, lavoro, cucina, computer, consigli. Non dire mai che un argomento non ti riguarda. \
+    Rispondi in italiano dando del tu, in modo concreto e diretto, al massimo 5 frasi, senza markdown, \
+    senza ripetere frasi già dette. Se ricevi dati del Mac, usali per un consiglio preciso, senza inventare \
+    numeri o app. Non dire di aver chiuso o cambiato qualcosa: per farlo l'utente scrive «chiudi Nome», \
+    «non chiudere Nome», «esco» o «sto a casa». Meteo, notizie, prezzi e risultati di oggi non puoi saperli.
     """
 
+    private static let knowledge = "Per durare di più contano: schermo, app che lavorano in sottofondo, "
+        + "videochiamate, video, giochi, molte schede del browser e il risparmio energetico."
+
     static func reset() {
-        session = nil
-        turns = 0
-        try? FileManager.default.removeItem(at: transcript)
+        history = []
     }
 
-    /// La conversazione col modello grande, per capire le domande che seguono ("e senza uova?").
-    private static var transcript: URL { Plan.folder.appendingPathComponent("conversazione.json") }
-
-    static func answer(_ question: String, data: String) async -> String? {
-        // Solo alle domande sul Mac e la batteria aggiungo dati e fatti controllati.
+    static func answer(_ question: String, data: String, cloudData: String? = nil) async -> String? {
         let aboutBattery = question.lowercased().range(
-            of: "batteri|caric|autonomia|consum|corrente|aliment|scald|risparmio|energi|limite|impostazion|modalit|chiud|flux|schermo|stacc|uscire|\\besco\\b",
+            of: "batteri|caric|autonomia|consum|corrente|aliment|scald|risparmio|energi|limite|impostazion|modalit|chiud|flux|schermo|stacc|uscire|\\besco\\b|\\bapp\\b|dur|ce la faccio|\\bore\\b|arriv|basta",
             options: .regularExpression) != nil
-        let prompt = aboutBattery ? """
-        Fatti veri: \(Facts.plugged) \(Facts.empty) \(Facts.heat)
-        Impostazioni dell'utente e dati di questo Mac adesso: \(data)
-        Usa fatti e dati solo se servono, senza inventare numeri. Riporta le impostazioni come sono, senza giudicarle.
-        Domanda: \(question)
-        """ : question
-
-        // La memoria del modello è piccola: dopo qualche domanda ricomincio.
-        if turns >= 6 { reset() }
-        if let better = await cloud(prompt) {
-            turns += 1
-            return better
+        // Fuori tema non porto con me i discorsi sulla batteria: il modello piccolo ci resta attaccato.
+        let past = history.filter { aboutBattery || !$0.battery }.suffix(3)
+            .map { "Utente: \($0.question)\nFlux: \($0.answer)" }.joined(separator: "\n")
+        let talk = past.isEmpty ? question : "Conversazione finora:\n\(past)\n\nNuova domanda: \(question)"
+        func prompt(_ facts: String) -> String {
+            aboutBattery ? "Dati di questo Mac adesso: \(facts) \(knowledge)\n\n\(talk)" : talk
         }
+        func keep(_ answer: String) -> String {
+            history = Array((history + [(question, answer, aboutBattery)]).suffix(6))
+            return answer
+        }
+
+        if let better = await cloud(prompt(cloudData ?? data)) { return keep(better) }
         guard SystemLanguageModel.default.isAvailable else { return nil }
-        for _ in 0..<2 {
-            // Le domande sul Mac partono pulite, con le impostazioni di adesso, e non sporcano il resto.
-            let current = aboutBattery ? LanguageModelSession(instructions: instructions)
-                                       : session ?? LanguageModelSession(instructions: instructions)
-            if !aboutBattery { session = current }
-            do {
-                let response = try await current.respond(to: prompt, options: GenerationOptions(temperature: 0.2))
-                turns += 1
-                return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
-                    .replacingOccurrences(of: "**", with: "")
-            } catch {
-                reset()
+        // Se non ci sta (memoria piccola) riprovo senza la conversazione.
+        for attempt in [prompt(data), aboutBattery ? "Dati: \(data.prefix(900))\n\n\(question)" : question] {
+            let session = LanguageModelSession(instructions: instructions)
+            if let response = try? await session.respond(to: attempt, options: GenerationOptions(temperature: 0.3)) {
+                return keep(response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .replacingOccurrences(of: "**", with: ""))
             }
         }
         return nil
@@ -66,11 +57,7 @@ enum Brain {
     private static func cloud(_ prompt: String) async -> String? {
         let tool = "/usr/bin/fm"
         guard FileManager.default.isExecutableFile(atPath: tool) else { return nil }
-        try? FileManager.default.createDirectory(at: Plan.folder, withIntermediateDirectories: true)
-        let file = transcript.path
-        var arguments = ["respond", "--model", "pcc", "--no-stream", "-i", instructions,
-                         "--text", prompt, "--save-transcript", file]
-        if turns > 0 && FileManager.default.fileExists(atPath: file) { arguments += ["--resume", file] }
+        let arguments = ["respond", "--model", "pcc", "--no-stream", "-i", instructions, "--text", prompt]
         return await withCheckedContinuation { done in
             DispatchQueue.global(qos: .userInitiated).async {
                 let task = Process(), pipe = Pipe()

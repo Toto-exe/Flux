@@ -112,7 +112,7 @@ struct FluxView: View {
             let style = Style.load()
             let advice = Advice.make(level: i.level, plugged: i.plugged, plan: entry.plan,
                                      gaming: Gaming.on,
-                                     needsPermission: Strict.on && !ProcessInfo.processInfo.isLowPowerModeEnabled,
+                                     needsPermission: Strict.on && !i.fast && !ProcessInfo.processInfo.isLowPowerModeEnabled,
                                      limit: ChargeLimit.current, usage: Usage.load(), now: entry.date)
             let onColor = style.paint(advice.tone) == "pieno" && mode == .fullColor
             BatteryCard(level: i.level, plugged: i.plugged, advice: advice,

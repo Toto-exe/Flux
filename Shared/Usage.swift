@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Come sto usando il Mac adesso. Resta solo sul computer.
 struct Usage: Codable, Equatable {
@@ -79,6 +79,22 @@ enum Autonomy {
 }
 
 extension Advice {
+    /// Frasi nate da come sto usando il Mac: l'app davanti, il consumo rispetto al solito, l'ultima chiusura.
+    static func habits(plugged: Bool, usage: Usage?, now: Date, apps: [Memory.App]? = nil,
+                       average: Double? = Usage.average, last: String? = Diary.lastClosed()) -> [String] {
+        var phrases: [String] = []
+        if let app = usage?.app {
+            let top = (apps ?? Memory.fresh()).sorted { $0.seconds > $1.seconds }.prefix(3)
+            if top.contains(where: { $0.name == app && $0.seconds >= 3600 }) { phrases.append("\(app) è tra le più usate") }
+        }
+        if !plugged, let drain = usage?.drain, let average {
+            if drain > average * 1.3 { phrases.append("Consumi più del solito") }
+            if drain < average * 0.7 { phrases.append("Consumi meno del solito") }
+        }
+        if let last { phrases.append("Ho chiuso \(last) per te") }
+        return phrases
+    }
+
     /// Sceglie il dettaglio tra più frasi, in base a consumo, app, ora e fascia.
     func varied(level: Int, plugged: Bool, usage: Usage?, gaming: Bool, now: Date) -> Advice {
         var pool = [detail]
@@ -104,8 +120,17 @@ extension Advice {
                 if level > 60 { pool.append("Chiudi ciò che non usi") }
             }
         }
-        // Cambia ogni 20 minuti o quando cambia la carica; uguale per app e widget.
-        let seed = Int(now.timeIntervalSince1970 / 1200) + level / 5
+        let open = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.count
+        if !plugged && open >= 6 { pool.append("\(open) app aperte adesso") }
+        if !plugged, let drain = usage?.drain, drain > 8, drain <= 12 { pool.append("Consumi nella norma") }
+        if let app = usage?.app, usage?.heavy != true, app != "Finder", app != "Flux" { pool.append("\(app) consuma poco") }
+        if tone == .good { pool.append(plugged ? "Energia in arrivo" : "Tengo d'occhio io") }
+        pool += Self.habits(plugged: plugged, usage: usage, now: now)
+        // Cambia ogni 5 minuti, quando cambia la carica o quando passo a un'altra app; uguale per app e widget.
+        let app = usage?.app?.unicodeScalars.reduce(0) { $0 + Int($1.value) } ?? 0
+        var seed = Int(now.timeIntervalSince1970 / 300) + level / 5 + app
+        // Se c'è un avviso, una volta su due resta la frase principale.
+        if tone != .good { seed = seed % 2 == 0 ? 0 : seed / 2 }
         var result = self
         result.detail = pool[seed % pool.count]
         return result

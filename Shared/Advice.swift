@@ -81,7 +81,8 @@ struct Advice: Equatable {
             switch band {
             case 0:  return plugged ? a("Aspetta un po'", "Sei troppo scarico", .warn)
                                     : a("Attacca subito", "Non uscire così", .bad, notify: true)
-            case 1:  return a("Porta il caricatore", "Non ti basterà a lungo", .warn)
+            case 1:  return plugged ? a("Ancora un po'", "Sta salendo: resta attaccato")
+                                    : a("Porta il caricatore", "Non ti basterà a lungo", .warn)
             case 2:  return plugged ? a("Ancora un po'", "Meglio salire sopra il 60%")
                                     : a("Uscita breve ok", "Per tutto il giorno no", .warn)
             case 3:  return a("Puoi andare", "Ti basta per qualche ora")

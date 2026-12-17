@@ -76,8 +76,9 @@ final class Energy: ObservableObject {
 
         let strict = Strict.on
         let low = saveWhenLow && (BatteryInfo.read()?.level ?? 100) <= 50
+        let fast = BatteryInfo.read()?.fast ?? false
         // Controllo solo se qualcosa è cambiato, o ogni 10 minuti.
-        let key = "\(strict) \(low) \(enabled) \(onPower) \(onBattery) \(shortScreen) \(napOff)"
+        let key = "\(strict) \(low) \(enabled) \(onPower) \(onBattery) \(shortScreen) \(napOff) \(fast)"
         guard key != lastKey || Date.now.timeIntervalSince(lastCheck) > 600 else { return }
         lastKey = key
         lastCheck = .now
@@ -87,6 +88,7 @@ final class Energy: ObservableObject {
         if let value = Self.original("powernap.txt") { extra.append(("powernap", napOff || strict ? 0 : value)) }
         let normal = ["-c": onPower, "-b": low ? 1 : onBattery]
         let automatic = enabled
+        let plugged = onPower
 
         queue.async {
             var ok = true
@@ -107,6 +109,10 @@ final class Energy: ObservableObject {
                 wanted = normal
             } else if let saved {
                 wanted = saved      // rimetto com'era prima di "Esco"
+            }
+            // Sotto carica con 60 W o più il risparmio si spegne, anche con "Esco"; staccando ritorna.
+            if fast && (wanted["-c"] ?? Self.current("powermode")["-c"]) == 1 {
+                wanted["-c"] = automatic && plugged != 1 ? plugged : 0
             }
             for (source, mode) in wanted { apply(source, "powermode", mode) }
             if ok && !strict { UserDefaults.standard.removeObject(forKey: "primaDiEsco") }

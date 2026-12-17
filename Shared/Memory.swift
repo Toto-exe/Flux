@@ -15,6 +15,9 @@ enum Memory {
         (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: App].self, from: $0) } ?? [:]
     }
 
+    /// Riletta dal disco: il widget resta acceso a lungo.
+    static func fresh() -> [App] { Array(load().values) }
+
     static func note(_ id: String, name: String, seconds: Int = 0, now: Date = .now) {
         var app = all[id] ?? App(name: name, seconds: 0, last: now)
         app.seconds += seconds

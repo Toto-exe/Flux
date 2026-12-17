@@ -14,6 +14,9 @@ struct BatteryInfo {
     var chargeWatts: Int? { plugged ? watts.flatMap { $0 > 0 ? $0 : nil } : nil }
 
     /// Sotto i 60 W è lenta, poi si dice a quanti W carica; da 90 in su (quello da 96 W, ne arrivano circa 94) restano le ore se stacchi.
+    /// Caricatore da almeno 60 W: l'energia basta, il risparmio energetico non serve.
+    var fast: Bool { (chargeWatts ?? 0) >= 60 }
+
     static func chargeLabel(_ watts: Int, estimate: String) -> String {
         watts < 60 ? "Carica lenta" : watts < 90 ? "Carica a \(watts) W" : estimate.isEmpty ? "\(watts) W" : "\(estimate) - \(watts) W"
     }

@@ -95,7 +95,6 @@ struct LogoPage: View {
     @AppStorage("logoColore") private var color = "generale"
     @AppStorage("logoAvvisi") private var alerts = true
     @AppStorage("barra") private var show = false
-    @AppStorage("barraPercento") private var percent = false
 
     private var shape: Mark { Mark(rawValue: mark) ?? .onda }
     private var tint: Color { Logo.color(named: color).map { Color(nsColor: $0) } ?? .primary }
@@ -139,7 +138,6 @@ struct LogoPage: View {
             }
             Section {
                 Toggle("Mostra il logo nella barra dei menu", isOn: $show)
-                Toggle("Mostra sempre la percentuale", isOn: $percent).disabled(!show)
             } header: {
                 Text("Barra dei menu")
             } footer: {
@@ -147,6 +145,6 @@ struct LogoPage: View {
             }
         }
         .formStyle(.grouped)
-        .onChange(of: [mark, color, "\(alerts)", "\(show)", "\(percent)"]) { _, _ in StatusBar.shared.apply() }
+        .onChange(of: [mark, color, "\(alerts)", "\(show)"]) { _, _ in StatusBar.shared.apply() }
     }
 }

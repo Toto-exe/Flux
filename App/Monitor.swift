@@ -200,7 +200,7 @@ final class Monitor: ObservableObject {
         guard let info, let advice else { return }
 
         let state = "\(info.level) \(info.plugged) \(info.watts ?? 0) \(ProcessInfo.processInfo.isLowPowerModeEnabled) \(Strict.on) \(Gaming.on) "
-            + "\(advice.title) \(advice.detail) \(Autonomy.minutes(info, usage: usage) / 5)"
+            + "\(advice.title) \(Autonomy.minutes(info, usage: usage) / 5)"
         if state != lastState {
             lastState = state
             WidgetCenter.shared.reloadAllTimelines()

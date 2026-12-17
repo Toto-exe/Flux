@@ -11,50 +11,95 @@ extension Monitor {
     @MainActor
     func reply(to text: String) async -> Reply {
         switch Ask.sort(text) {
-        case .command(let reading):
-            let answer = say(text)
-            return Reply(text: answer, apps: reading == .status ? Activity.shared.top : [])
+        case .command(let reading) where reading != .status:
+            return Reply(text: say(text))
         case .close(let name):
             return await closing(name)
-        case .question:
+        case .keep(let name):
+            return keeping(name)
+        case .unkeep(let name):
+            return unkeeping(name)
+        default:
             break
         }
 
-        if text.lowercased().range(of: "cosa (hai|ha) (fatto|chiuso|ottimizzato|rallentato)|diario",
-                                   options: .regularExpression) != nil {
-            let done = Diary.recent(6)
-            return Reply(text: done.isEmpty ? "Per ora non ho dovuto chiudere né rallentare niente."
-                                            : "Ecco le ultime cose:\n" + done.joined(separator: "\n"))
-        }
-
         refresh()
-        let settings = context
-        if let answer = settings.answer(to: text) { return Reply(text: answer) }
-
         let asked = text.lowercased()
         func wants(_ pattern: String) -> Bool { asked.range(of: pattern, options: .regularExpression) != nil }
-        if wants("diagnos|analizz|analisi|controlla (tutto|le app|i processi|a fondo)|cosa (è|e') (acceso|aperto)") {
+        // La diagnosi è un elenco con i tasti per chiudere, non una chiacchierata.
+        if wants("^(diagnosi|diagnostica|controlla (tutto|a fondo))") {
             let items = Diagnosis.items()
             let buttons = items.filter(\.menuBar).prefix(4).map { TopApp(pid: $0.pid, name: $0.name, cpu: $0.cpu) }
             return Reply(text: Diagnosis.text(items), apps: Array(buttons))
         }
-        if wants("(cosa|quali app|che app).*(uso|usato) (di )?(più|piu|meno|spesso)|le mie app") {
-            return Reply(text: Memory.ranking)
-        }
 
         Activity.shared.measureNow()
-        if Facts.isAboutDrain(text) { return drainReply(text) }
-        if let fact = Facts.answer(for: text) { return Reply(text: fact) }
-
+        let settings = context
         var components = URLComponents(string: "https://www.google.com/search")!
         components.queryItems = [URLQueryItem(name: "q", value: text)]
-        // Le impostazioni vanno al modello solo se la domanda le riguarda, altrimenti le mescola a caso.
-        let aboutSettings = wants("limite|impostazion|modalit|chiud|flux|\\besco\\b|in casa|risparmio")
-        if let answer = await Brain.answer(text, data: aboutSettings ? snapshot + " " + settings.text : snapshot) {
-            return Reply(text: answer, search: components.url)
+        let buttons = Facts.isAboutDrain(text) ? Activity.shared.top : []
+        // Al modello del Mac do sempre tutto il contesto; a quello nel cloud solo se la domanda riguarda Flux o la batteria.
+        let full = [snapshot, settings.text, usageContext(settings)].joined(separator: " ")
+        if let answer = await Brain.answer(text, data: full, cloudData: snapshot + " " + settings.text) {
+            return Reply(text: answer, apps: buttons, search: components.url)
         }
-        return Reply(text: "A questo non so rispondere con certezza da qui. Puoi controllare online.",
+
+        // Senza intelligenza artificiale restano le risposte pronte.
+        if let answer = settings.answer(to: text) ?? Facts.answer(for: text) { return Reply(text: answer) }
+        if Facts.isAboutDrain(text) { return drainReply(text) }
+        if let info, wants("dur|rest|riman|autonomia") { return Reply(text: Autonomy.sentence(info, usage: Usage.load())) }
+        return Reply(text: "Adesso l'intelligenza artificiale del Mac non risponde. Puoi controllare online.",
                      search: components.url)
+    }
+
+    /// Come uso il Mac: serve al modello per consigliare su misura.
+    private func usageContext(_ settings: ChatContext) -> String {
+        let open = Cleaner.shared.apps.prefix(8).map {
+            "\($0.localizedName ?? "App") (ferma da \(Int(Cleaner.shared.idle($0) / 60)) min)"
+        }
+        // Gli indirizzi delle schede chiuse non li passo.
+        let done = Diary.recent(12).filter { !$0.contains("Chiusa scheda") }.suffix(4)
+        var parts = ["App aperte: " + (open.isEmpty ? "nessuna" : open.joined(separator: ", ")) + ".", Memory.ranking]
+        if !done.isEmpty { parts.append("Ultime cose fatte da Flux: " + done.joined(separator: "; ") + ".") }
+        if !settings.tips.isEmpty { parts.append("Per durare di più si può ancora: " + settings.tips.joined(separator: "; ") + ".") }
+        return parts.joined(separator: " ")
+    }
+
+    /// «Non chiudere X»: cerco l'app tra quelle aperte (poi tra le installate) e la metto nella lista.
+    private func keeping(_ name: String) -> Reply {
+        let cleaner = Cleaner.shared
+        // Senza nome intendo l'ultima che hai usato.
+        let app = name.isEmpty ? cleaner.apps.first : openApp(name)
+        if let app, let url = app.bundleURL {
+            cleaner.add([url])
+            let title = app.localizedName ?? "L'app"
+            return Reply(text: "\(title) è aperta: non la chiudo più. È nella lista in Preferenze"
+                         + (name.isEmpty ? " (ho preso l'ultima che hai usato: se era un'altra, scrivimi il nome)." : "."))
+        }
+        let folders = ["/Applications", "/System/Applications", "/System/Applications/Utilities", NSHomeDirectory() + "/Applications"]
+        for folder in folders where !name.isEmpty {
+            let files = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+            if let file = files.first(where: { $0.hasSuffix(".app") && $0.localizedCaseInsensitiveContains(name) }) {
+                cleaner.add([URL(fileURLWithPath: folder + "/" + file)])
+                return Reply(text: "\(file.dropLast(4)) adesso non è aperta, ma l'ho messa nella lista: non la chiuderò.")
+            }
+        }
+        return Reply(text: name.isEmpty ? "Quale app? Scrivimi «non chiudere» e il nome." : "Non trovo un'app che si chiami «\(name)».")
+    }
+
+    private func unkeeping(_ name: String) -> Reply {
+        let cleaner = Cleaner.shared
+        guard !name.isEmpty, let id = cleaner.keep.first(where: { KeepList.name($0).localizedCaseInsensitiveContains(name) })
+        else { return Reply(text: name.isEmpty ? "Quale app devo togliere dalla lista?" : "«\(name)» non è nella lista.") }
+        cleaner.remove(id)
+        return Reply(text: "Ho tolto \(KeepList.name(id)) dalla lista: se resta ferma la chiudo.")
+    }
+
+    private func openApp(_ name: String) -> NSRunningApplication? {
+        NSWorkspace.shared.runningApplications.first {
+            $0.bundleIdentifier != Bundle.main.bundleIdentifier && $0.activationPolicy != .prohibited
+                && $0.localizedName?.localizedCaseInsensitiveContains(name) == true
+        }
     }
 
     /// Le impostazioni date nell'app, rilette ora.

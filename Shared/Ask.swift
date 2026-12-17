@@ -2,11 +2,28 @@ import Foundation
 
 /// Capisce se il messaggio è un comando, una domanda o "chiudi qualcosa".
 enum Ask: Equatable {
-    case command(Plan.Reading), close(String), question
+    case command(Plan.Reading), close(String), keep(String), unkeep(String), question
+
+    /// Toglie le parole di contorno: «mai quell'app Spotify per favore» -> «spotify».
+    static func appName(_ text: String) -> String {
+        let filler: Set<String> = ["mai", "più", "piu", "quell", "quest", "quella", "questa", "quello", "questo", "l", "la", "lo",
+            "il", "app", "applicazione", "per", "favore", "perfavore", "grazie", "mi", "raccomando", "adesso", "ora", "di", "che", "sto", "usando"]
+        return text.split { " '’.,!?".contains($0) }.map(String.init).filter { !filler.contains($0) }.joined(separator: " ")
+    }
 
     static func sort(_ text: String, now: Date = .now) -> Ask {
         let t = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         func match(_ pattern: String) -> Bool { t.range(of: pattern, options: .regularExpression) != nil }
+
+        // «Non chiudere X», «lascia aperta X»: il resto della frase è il nome (può mancare).
+        let asking = match("^(perch|come |quali|che |cosa )")
+        if !asking, let verb = t.range(of: "\\b(non (mi )?(la |lo )?(chiudere|chiudermi|chiudi|chiudetemi)|(lascia|lasciami|tieni|tienimi) (sempre )?apert[ao])\\b",
+                              options: .regularExpression) {
+            return .keep(appName(String(t[verb.upperBound...])))
+        }
+        if let verb = t.range(of: "\\b(puoi (richiudere|chiudere di nuovo)|togli dalla lista)\\b", options: .regularExpression) {
+            return .unkeep(appName(String(t[verb.upperBound...])))
+        }
 
         if match("^(diagnos|analizz|analisi|controlla )") || match("(uso|usato) (di )?(più|piu|meno)") { return .question }
         if let verb = t.range(of: "^(puoi |mi )?(chiudi|chiudimi|chiudere) ", options: .regularExpression) {
