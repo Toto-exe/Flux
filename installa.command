@@ -21,11 +21,16 @@ for OLD in "/Applications/BatteriaSana.app" "$HOME/Applications/BatteriaSana.app
   mv "$OLD" "$MOVED" && "$LSREGISTER" -u "$MOVED" || true
   defaults delete it.locale.batteriasana avvioImpostato 2>/dev/null || true   # rimetto l'avvio al login
 done
+pluginkit -r "$DEST/Flux.app/Contents/PlugIns/FluxWidget.appex" 2>/dev/null || true
 rm -rf "$DEST/Flux.app"
 ditto build/Release/Flux.app "$DEST/Flux.app"
 # Tolgo la copia di compilazione: registrava il widget una seconda volta.
 "$LSREGISTER" -u "$PWD/build/Release/Flux.app" || true
 rm -rf "$PWD/build/Release/Flux.app" "$PWD/build/Release/FluxWidget.appex"
-"$LSREGISTER" -f "$DEST/Flux.app"
+# Registro da capo app e widget: dopo un aggiornamento macOS può tenere in memoria la versione di prima.
+"$LSREGISTER" -u "$DEST/Flux.app" || true
+"$LSREGISTER" -f -R "$DEST/Flux.app"
+pluginkit -a "$DEST/Flux.app/Contents/PlugIns/FluxWidget.appex"
+pkill -x FluxWidget || true
 open "$DEST/Flux.app"
 echo "Fatto: Flux è in $DEST. Widget: clic destro sulla scrivania > Modifica widget > Flux."
