@@ -7,9 +7,6 @@ final class Energy: ObservableObject {
     private static let rulesPath = "/etc/sudoers.d/batteriasana"
 
     @Published var enabled = Prefs.bool("energia", true) { didSet { store(enabled, "energia") } }
-    @Published var onPower = UserDefaults.standard.object(forKey: "energiaCarica") as? Int ?? 2 {
-        didSet { store(onPower, "energiaCarica") }
-    }
     @Published var onBattery = UserDefaults.standard.object(forKey: "energiaBatteria") as? Int ?? 0 {
         didSet { store(onBattery, "energiaBatteria") }
     }
@@ -75,10 +72,13 @@ final class Energy: ObservableObject {
         guard installed else { return }
 
         let strict = Strict.on
-        let low = saveWhenLow && (BatteryInfo.read()?.level ?? 100) <= 50
-        let fast = BatteryInfo.read()?.fast ?? false
+        let info = BatteryInfo.read()
+        let level = info?.level ?? 100
+        let low = saveWhenLow && level <= 50
+        let charging = BatteryInfo.chargingMode(watts: info?.chargeWatts, level: level, strict: strict,
+                                                home: Plan.load()?.kind == .home, gaming: Gaming.on)
         // Controllo solo se qualcosa è cambiato, o ogni 10 minuti.
-        let key = "\(strict) \(low) \(enabled) \(onPower) \(onBattery) \(shortScreen) \(napOff) \(fast)"
+        let key = "\(strict) \(low) \(enabled) \(charging) \(onBattery) \(shortScreen) \(napOff)"
         guard key != lastKey || Date.now.timeIntervalSince(lastCheck) > 600 else { return }
         lastKey = key
         lastCheck = .now
@@ -86,15 +86,15 @@ final class Energy: ObservableObject {
         var extra: [(String, Int)] = []
         if let value = Self.original("schermo.txt") { extra.append(("displaysleep", shortScreen || strict ? 3 : value)) }
         if let value = Self.original("powernap.txt") { extra.append(("powernap", napOff || strict ? 0 : value)) }
-        let normal = ["-c": onPower, "-b": low ? 1 : onBattery]
+        let normal = ["-c": charging, "-b": low ? 1 : onBattery]
         let automatic = enabled
-        let plugged = onPower
 
         queue.async {
             var ok = true
             var changed = false
+            let table = Self.table()       // una sola lettura di pmset per giro
             func apply(_ source: String, _ name: String, _ value: Int) {
-                guard Self.current(name)[source] != value else { return }
+                guard Self.current(name, in: table)[source] != value else { return }
                 changed = true
                 ok = Self.run("/usr/bin/sudo", ["-n", "/usr/bin/pmset", source, name, String(value)]).status == 0 && ok
             }
@@ -103,16 +103,12 @@ final class Energy: ObservableObject {
             let saved = UserDefaults.standard.dictionary(forKey: "primaDiEsco") as? [String: Int]
             var wanted: [String: Int] = [:]
             if strict {
-                if saved == nil { UserDefaults.standard.set(Self.current("powermode"), forKey: "primaDiEsco") }
-                wanted = ["-c": 1, "-b": 1]
+                if saved == nil { UserDefaults.standard.set(Self.current("powermode", in: table), forKey: "primaDiEsco") }
+                wanted = ["-c": charging, "-b": 1]      // in carica decide l'alimentatore
             } else if automatic {
                 wanted = normal
             } else if let saved {
                 wanted = saved      // rimetto com'era prima di "Esco"
-            }
-            // Sotto carica con 60 W o più il risparmio si spegne, anche con "Esco"; staccando ritorna.
-            if fast && (wanted["-c"] ?? Self.current("powermode")["-c"]) == 1 {
-                wanted["-c"] = automatic && plugged != 1 ? plugged : 0
             }
             for (source, mode) in wanted { apply(source, "powermode", mode) }
             if ok && !strict { UserDefaults.standard.removeObject(forKey: "primaDiEsco") }
@@ -125,10 +121,12 @@ final class Energy: ObservableObject {
     }
 
     /// Legge un valore di pmset per alimentatore (-c) e batteria (-b).
-    private static func current(_ key: String) -> [String: Int] {
+    private static func table() -> String { run("/usr/bin/pmset", ["-g", "custom"]).output }
+
+    private static func current(_ key: String, in table: String? = nil) -> [String: Int] {
         var result: [String: Int] = [:]
         var source = ""
-        for line in run("/usr/bin/pmset", ["-g", "custom"]).output.split(separator: "\n") {
+        for line in (table ?? Self.table()).split(separator: "\n") {
             if line.hasPrefix("Battery Power") { source = "-b" }
             if line.hasPrefix("AC Power") { source = "-c" }
             let parts = line.split(separator: " ")
@@ -167,11 +165,12 @@ struct EnergySection: View {
                 }
                 Toggle("Cambia modalità in automatico", isOn: $energy.enabled)
                 Group {
-                    picker("In carica", $energy.onPower, high: true)
-                    picker("A batteria", $energy.onBattery, high: false)
+                    picker("A batteria", $energy.onBattery)
                     Toggle("Risparmio energetico dal 50% in giù", isOn: $energy.saveWhenLow)
                 }
                 .disabled(!energy.enabled)
+                Text("In carica sceglie Flux: prestazioni elevate con Gioco o Casa e alimentatore da 90 W in su, altrimenti automatica. Con la carica lenta, risparmio con Esco o fino al 50%.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Toggle("A batteria spegni lo schermo dopo 3 minuti di inattività", isOn: $energy.shortScreen)
                 Toggle("A batteria ferma Power Nap", isOn: $energy.napOff)
                 if energy.failed { Text("Non sono riuscito a cambiare un'impostazione.").foregroundStyle(.orange) }
@@ -187,11 +186,10 @@ struct EnergySection: View {
         }
     }
 
-    private func picker(_ title: String, _ value: Binding<Int>, high: Bool) -> some View {
+    private func picker(_ title: String, _ value: Binding<Int>) -> some View {
         Picker(title, selection: value) {
             Text("Automatica").tag(0)
             Text("Risparmio energetico").tag(1)
-            if high { Text("Prestazioni elevate").tag(2) }
         }
     }
 }

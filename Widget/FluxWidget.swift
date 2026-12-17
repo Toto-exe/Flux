@@ -88,17 +88,17 @@ struct Provider: TimelineProvider {
         first.angle = angle
         var entries = [first, Entry(date: first.date.addingTimeInterval(2), info: first.info, plan: first.plan,
                                     angle: angle + 360)]
-        // Poi un passo al minuto: il tempo rimasto scorre senza dover ricaricare il widget.
+        // Poi un passo ogni 4 minuti: il tempo rimasto scorre senza dover ricaricare il widget.
+        // Quando qualcosa cambia davvero lo ricarica l'app: qui basta una volta ogni 20 minuti.
         if let info = first.info {
-            let left = Autonomy.minutes(info, usage: Usage.load())
-            for minute in 1...10 {
+            for minute in stride(from: 4, through: 20, by: 4) where !info.plugged {
                 var later = info
-                if !info.plugged { later.minutesLeft = max(left - minute, 1) }
+                later.elapsed = minute
                 entries.append(Entry(date: first.date.addingTimeInterval(Double(minute) * 60), info: later,
                                      plan: first.plan, angle: angle + 360))
             }
         }
-        completion(Timeline(entries: entries, policy: .after(first.date.addingTimeInterval(5 * 60))))
+        completion(Timeline(entries: entries, policy: .after(first.date.addingTimeInterval(20 * 60))))
     }
 }
 
@@ -112,7 +112,7 @@ struct FluxView: View {
             let style = Style.load()
             let advice = Advice.make(level: i.level, plugged: i.plugged, plan: entry.plan,
                                      gaming: Gaming.on,
-                                     needsPermission: Strict.on && !i.fast && !ProcessInfo.processInfo.isLowPowerModeEnabled,
+                                     needsPermission: Strict.on && (!i.plugged || (i.chargeWatts ?? 60) < 60) && !ProcessInfo.processInfo.isLowPowerModeEnabled,
                                      limit: ChargeLimit.current, usage: Usage.load(), now: entry.date)
             let onColor = style.paint(advice.tone) == "pieno" && mode == .fullColor
             BatteryCard(level: i.level, plugged: i.plugged, advice: advice,

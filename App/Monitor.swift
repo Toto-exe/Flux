@@ -57,8 +57,9 @@ final class Monitor: ObservableObject {
             drain = Double(first.level - info.level) / now.timeIntervalSince(first.date) * 3600
         }
         if !info.plugged {
-            if let left = info.minutesLeft, left > 0 { Usage.learn(Double(info.level) / Double(left) * 60) }
-            else if let drain { Usage.learn(drain) }
+            // Il calo vero conta più della stima di macOS, che salta a ogni picco.
+            if let drain { Usage.learn(drain) }
+            else if let left = info.minutesLeft, left > 0 { Usage.learn(Double(info.level) / Double(left) * 60) }
         }
         let front = NSWorkspace.shared.frontmostApplication
         let id = front?.bundleIdentifier?.lowercased() ?? ""

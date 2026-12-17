@@ -125,7 +125,7 @@ extension Monitor {
         if !energy.allowed {
             c.energy = "Il risparmio energia non è ancora attivato nelle impostazioni."
         } else if energy.enabled {
-            c.energy = "Modalità energia: in carica \(names[min(max(energy.onPower, 0), 2)]), a batteria \(names[min(max(energy.onBattery, 0), 2)])"
+            c.energy = "Modalità energia: in carica la sceglie Flux in base ad alimentatore e modalità (elevate solo con Gioco o Casa da 90 W), a batteria \(names[min(max(energy.onBattery, 0), 2)])"
                 + (energy.saveWhenLow ? ", risparmio dal 50% in giù." : ".")
         } else {
             c.energy = "La modalità energia non la cambio in automatico."

@@ -13,7 +13,15 @@
                 precondition(a.title != "Porta il caricatore" && !a.title.hasPrefix("Attacca"), "\(kind) \(level) \(a.title)")
             }
         }
-        print("OK comandi e consigli in carica")
+        func mode(_ w: Int, _ level: Int = 70, strict: Bool = false, home: Bool = false, gaming: Bool = false) -> Int {
+            BatteryInfo.chargingMode(watts: w, level: level, strict: strict, home: home, gaming: gaming)
+        }
+        precondition(mode(94, gaming: true) == 2 && mode(96, home: true) == 2 && mode(94, strict: true, gaming: true) == 2)
+        precondition(mode(94) == 0 && mode(67, home: true) == 0 && mode(67, gaming: true) == 0 && mode(94, strict: true) == 0)
+        precondition(mode(30) == 0 && mode(30, 40) == 1 && mode(30, strict: true) == 1 && mode(30, 40, gaming: true) == 0)
+        let now = [90, 70].map { Autonomy.minutes(BatteryInfo(level: $0, plugged: false, charging: false, minutesLeft: 420), usage: nil, average: 12) }
+        precondition(now == [450, 350], "\(now)")
+        print("OK comandi, consigli, modalità in carica e autonomia")
         let data = "Batteria 42%, a batteria; autonomia circa 3h 10. App aperte: Safari (ferma da 0 min), Xcode (ferma da 25 min). Limite di carica scelto 90%."
         for q in ["devo lavorare ancora 4 ore, ce la faccio?", "e cosa posso chiudere?", "che differenza c'è tra RAM e disco?", "che ricetta veloce posso fare per cena?", "e senza uova?"] {
             print("\nD:", q, "\nR:", await Brain.answer(q, data: data) ?? "(nessuna risposta)")

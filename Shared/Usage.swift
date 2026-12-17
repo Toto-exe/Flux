@@ -39,11 +39,18 @@ struct Usage: Codable, Equatable {
 
 /// Quanto può durare la batteria scollegata.
 enum Autonomy {
-    static func minutes(_ info: BatteryInfo, usage: Usage?) -> Int {
-        if let left = info.minutesLeft { return left }
-        // In carica (o appena staccato) uso il mio consumo medio.
-        let drain = (info.plugged ? nil : usage?.drain) ?? Usage.average ?? 10
-        return Int(Double(info.level) / max(drain, 1) * 60)
+    /// % all'ora con cui faccio il conto: la media imparata, corretta da quello che consumo adesso.
+    static func rate(_ info: BatteryInfo, usage: Usage?, average: Double? = Usage.average) -> Double? {
+        guard !info.plugged, let drain = usage?.drain else { return average }
+        return average.map { ($0 + drain) / 2 } ?? drain
+    }
+
+    /// Sempre carica diviso consumo: al 70% dà per forza meno che al 90%.
+    /// La stima istantanea di macOS la uso solo finché non ho imparato niente.
+    static func minutes(_ info: BatteryInfo, usage: Usage?, average: Double? = Usage.average) -> Int {
+        let total = rate(info, usage: usage, average: average).map { Int(Double(info.level) / max($0, 1) * 60) }
+            ?? info.minutesLeft ?? Int(Double(info.level) / 10 * 60)
+        return max(total - info.elapsed, 1)
     }
 
     /// Vero finché non ho mai misurato i consumi.
@@ -52,17 +59,14 @@ enum Autonomy {
     }
 
     static func time(_ info: BatteryInfo, usage: Usage?) -> String {
-        // Al minuto se la stima è di macOS, altrimenti a passi di 10.
-        let step = info.minutesLeft == nil ? 10 : 1
-        let minutes = minutes(info, usage: usage) / step * step
+        let minutes = minutes(info, usage: usage) / 5 * 5      // a passi di 5: di più sarebbe finta precisione
         if minutes >= 1200 { return "oltre 20h" }
         return minutes >= 60 ? "\(minutes / 60)h \(String(format: "%02d", minutes % 60))" : "\(minutes) min"
     }
 
     /// "5:40", per il numero grande del widget.
     static func clock(_ info: BatteryInfo, usage: Usage?) -> String {
-        let step = info.minutesLeft == nil ? 10 : 1
-        let minutes = min(minutes(info, usage: usage) / step * step, 1200)
+        let minutes = min(minutes(info, usage: usage) / 5 * 5, 1200)
         return String(format: "%d:%02d", minutes / 60, minutes % 60)
     }
 

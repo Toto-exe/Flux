@@ -7,6 +7,8 @@ struct BatteryInfo {
     var charging: Bool
     /// La stima di macOS, solo a batteria.
     var minutesLeft: Int? = nil
+    /// Minuti passati dalla lettura: il widget li toglie dal tempo rimasto.
+    var elapsed = 0
     /// Potenza dell'alimentatore collegato, se il Mac la comunica.
     var watts: Int? = nil
 
@@ -14,8 +16,15 @@ struct BatteryInfo {
     var chargeWatts: Int? { plugged ? watts.flatMap { $0 > 0 ? $0 : nil } : nil }
 
     /// Sotto i 60 W è lenta, poi si dice a quanti W carica; da 90 in su (quello da 96 W, ne arrivano circa 94) restano le ore se stacchi.
-    /// Caricatore da almeno 60 W: l'energia basta, il risparmio energetico non serve.
-    var fast: Bool { (chargeWatts ?? 0) >= 60 }
+    /// Modalità sotto carica: 0 automatica, 1 risparmio, 2 prestazioni elevate.
+    /// Elevate solo da 90 W con Gioco o Casa. Con la carica lenta (sotto i 60 W) il risparmio
+    /// serve a far salire la batteria: con Esco o fino al 50%, mai mentre giochi.
+    static func chargingMode(watts: Int?, level: Int, strict: Bool, home: Bool, gaming: Bool) -> Int {
+        guard let watts else { return 0 }
+        if watts >= 90 && (gaming || home) { return 2 }
+        if watts < 60 && !gaming && (strict || level <= 50) { return 1 }
+        return 0
+    }
 
     static func chargeLabel(_ watts: Int, estimate: String) -> String {
         watts < 60 ? "Carica lenta" : watts < 90 ? "Carica a \(watts) W" : estimate.isEmpty ? "\(watts) W" : "\(estimate) - \(watts) W"

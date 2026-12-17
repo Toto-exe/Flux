@@ -26,8 +26,8 @@ final class Activity: ObservableObject {
 
     func update(plugged: Bool) {
         checkSleepBlockers(plugged: plugged, running: apps)
-        // Misuro ogni 2 minuti a batteria, ogni 10 in carica: meno lavoro per il Mac.
-        let interval: TimeInterval = plugged ? 600 : 120
+        // Misuro ogni 3 minuti a batteria, ogni 10 in carica: meno lavoro per il Mac.
+        let interval: TimeInterval = plugged ? 600 : 180
         guard plugged != lastPlugged || Date.now.timeIntervalSince(lastMeasure) >= interval - 20 else { return }
         lastPlugged = plugged
         lastMeasure = .now
@@ -50,7 +50,7 @@ final class Activity: ObservableObject {
         let changed = new.map(\.pid) != top.map(\.pid)
         top = new
         TopApp.save(new)
-        if changed && Date.now.timeIntervalSince(lastReload) > 300 {
+        if changed && Date.now.timeIntervalSince(lastReload) > 900 {
             lastReload = .now
             WidgetCenter.shared.reloadAllTimelines()
         }

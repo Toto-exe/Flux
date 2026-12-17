@@ -33,7 +33,9 @@ Flux rimane in background e in un widget sulla scrivania. Suggerisce quando cari
 | **Esco** | Risparmio energetico rigido finché non lo togli tu; le app ferme si chiudono prima. |
 | **Gioco** | Si somma a Casa o a Esco, dura 3 ore e non chiude i giochi. |
 
-Sotto carica con un alimentatore da 60 W in su il risparmio energetico si spegne, anche con **Esco**; staccando ritorna.
+Sotto carica la modalità dipende dall'alimentatore: **prestazioni elevate** solo da 90 W in su con **Gioco** o **Casa**, altrimenti automatica. Con la carica lenta (sotto i 60 W) si attiva il risparmio con **Esco** o fino al 50%, mai mentre giochi.
+
+**Leggerezza:** il widget si ridisegna quando cambia qualcosa e comunque non più di una volta ogni 20 minuti da solo; le schede del browser e i processi vengono controllati più di rado quando non serve.
 
 **Chiusura e rallentamento automatici**
 
@@ -93,7 +95,7 @@ Scrivi in italiano: «oggi sto a casa», «torno alle 19», «quanto mi dura?»,
 ### Dalla release
 
 > [!NOTE]
-> Il pacchetto pronto è la versione 1.1. Il controllo orario dell'IA, la chiusura delle schede, i tempi personalizzabili, i limiti 85% e 95%, il clic sul widget, il menu rapido nella barra dei menu (solo icona, senza percentuale), «non chiudere…» in chat e la regola dei 60 W sono nella 1.2: per ora si ottengono compilando dai sorgenti.
+> Il pacchetto pronto è la versione 1.1. Il controllo orario dell'IA, la chiusura delle schede, i tempi personalizzabili, i limiti 85% e 95%, il clic sul widget, il menu rapido nella barra dei menu (solo icona, senza percentuale), «non chiudere…» in chat e le modalità in carica sono nella 1.2: per ora si ottengono compilando dai sorgenti.
 
 1. Scarica `Flux-1.1.zip` dalla [pagina delle release](https://github.com/Toto-exe/Flux/releases/latest) e decomprimilo.
 2. Sposta `Flux.app` in Applicazioni e aprila.

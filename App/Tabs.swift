@@ -23,7 +23,10 @@ final class Tabs {
     static var enabled: Bool { UserDefaults.standard.object(forKey: "chiudiSchede") as? Bool ?? true }
 
     func check() {
-        guard Self.enabled, !running, Date.now.timeIntervalSince(lastRun) >= 55, let info = BatteryInfo.read() else { return }
+        // Leggere le schede costa (lancia AppleScript): spesso solo mentre uso il browser, per sapere quali guardo.
+        let browsing = Self.browsers[NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""] != nil
+        guard Self.enabled, !running, Date.now.timeIntervalSince(lastRun) >= (browsing ? 110 : 290),
+              let info = BatteryInfo.read() else { return }
         let onBattery = !info.plugged || Strict.on
         guard onBattery ? Cleaner.shared.auto : Cleaner.shared.enabled else { return }
         let limit: TimeInterval = onBattery ? Double((Strict.on ? Cleaner.shared.outMinutes : Cleaner.shared.minutes) * 60) : Double(Cleaner.shared.hours) * 3600

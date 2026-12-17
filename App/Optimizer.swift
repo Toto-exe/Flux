@@ -64,8 +64,8 @@ final class Optimizer {
             restoreAll()
             return
         }
-        // Ogni 2 minuti basta: deve costare meno di quello che fa risparmiare.
-        guard Date.now.timeIntervalSince(lastRun) >= 110 else { return }
+        // Ogni 3 minuti basta: deve costare meno di quello che fa risparmiare.
+        guard Date.now.timeIntervalSince(lastRun) >= 170 else { return }
         lastRun = .now
 
         let limit = TimeInterval((saving ? Cleaner.shared.outMinutes : Cleaner.shared.minutes) * 60)
