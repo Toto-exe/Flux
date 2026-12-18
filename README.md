@@ -35,6 +35,8 @@ Flux rimane in background e in un widget sulla scrivania. Suggerisce quando cari
 
 Sotto carica la modalità dipende dall'alimentatore: **prestazioni elevate** solo da 90 W in su con **Gioco** o **Casa**, altrimenti automatica. Con la carica lenta (sotto i 60 W) si attiva il risparmio con **Esco** o fino al 50%, mai mentre giochi.
 
+**Statistiche e controllo:** la pagina Statistiche mostra consumo e ricariche di oggi, degli ultimi 7 giorni e da sempre (si azzerano con conferma). In Preferenze l'interruttore «Flux agisce sul Mac» lo trasforma in solo monitoraggio. Prestazioni elevate compaiono solo sui Mac che le hanno.
+
 **Leggerezza:** il widget si ridisegna quando cambia qualcosa e comunque non più di una volta ogni 20 minuti da solo; le schede del browser e i processi vengono controllati più di rado quando non serve.
 
 **Chiusura e rallentamento automatici**
@@ -74,11 +76,11 @@ A batteria (o con Esco), se uno di questi resta al massimo per almeno quattro mi
 - `siriactionsd` (Comandi Rapidi e Siri) viene riavviato; un comando rapido lungo in esecuzione in quel momento si interrompe.
 - `mediaanalysisd`, `photoanalysisd`, `suggestd` e `corespotlightd` vengono solo spostati sui core a basso consumo.
 
-**Resoconto**
+**Monitoraggio**
 Carica delle ultime 24 ore, consigli sulla ricarica, consumo stimato per app e quanto hai recuperato chiudendo quelle inutili.
 
 <p align="center">
-  <img src="docs/resoconto.png" width="420" alt="La pagina Resoconto di Flux">
+  <img src="docs/resoconto.png" width="420" alt="La pagina Monitoraggio di Flux">
 </p>
 
 **Chat**
@@ -148,7 +150,7 @@ In Comandi Rapidi, Spotlight e Siri trovi **Esco**, **Sono a casa**, **Gioco** e
 
 | Cartella | Contenuto |
 |---|---|
-| `App/` | Applicazione: impostazioni, chat, resoconto, ottimizzazione |
+| `App/` | Applicazione: impostazioni, chat, monitoraggio, statistiche, ottimizzazione |
 | `Widget/` | Estensione widget |
 | `Shared/` | Logica e disegno condivisi |
 | `Test/` | Programmi di prova |

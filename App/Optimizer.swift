@@ -60,7 +60,7 @@ final class Optimizer {
 
     func run() {
         let saving = Strict.on
-        guard Cleaner.shared.auto, let info = BatteryInfo.read(), !info.plugged || saving else {
+        guard Prefs.actions, Cleaner.shared.auto, let info = BatteryInfo.read(), !info.plugged || saving else {
             restoreAll()
             return
         }
@@ -99,7 +99,7 @@ final class Optimizer {
     /// Una volta l'ora l'AI guarda le app ferme da almeno un'ora e decide quali chiudere.
     /// Valgono gli stessi interruttori delle Preferenze e la lista delle app da non chiudere.
     func review() {
-        guard !reviewing, Date.now.timeIntervalSince(lastReview) >= 3600, let info = BatteryInfo.read() else { return }
+        guard Prefs.actions, !reviewing, Date.now.timeIntervalSince(lastReview) >= 3600, let info = BatteryInfo.read() else { return }
         guard !info.plugged || Strict.on ? Cleaner.shared.auto : Cleaner.shared.enabled else { return }
         lastReview = .now
         let apps = unused()

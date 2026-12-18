@@ -32,12 +32,13 @@ enum MainWindow {
 
 struct MainView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case widget = "Widget", report = "Resoconto", chat = "Chat", preferences = "Preferenze", logo = "Logo"
+        case widget = "Widget", report = "Monitoraggio", preferences = "Preferenze", stats = "Statistiche", chat = "Chat", logo = "Logo"
         var id: String { rawValue }
         var symbol: String {
             switch self {
             case .widget: "square.grid.2x2"
             case .report: "chart.bar"
+            case .stats: "chart.line.uptrend.xyaxis"
             case .chat: "bubble.left"
             case .preferences: "slider.horizontal.3"
             case .logo: "water.waves"
@@ -55,6 +56,7 @@ struct MainView: View {
                 switch page {
                 case .widget: WidgetPage()
                 case .report: ReportPage()
+                case .stats: StatsPage()
                 case .chat: ChatPage()
                 case .preferences: PreferencesPage()
                 case .logo: LogoPage()
@@ -183,9 +185,16 @@ struct PreferencesPage: View {
     @AppStorage("notifiche") private var notifications = true
     @AppStorage("avvisoStop") private var sleepWarning = true
     @AppStorage("chiudiSchede") private var closeTabs = true
+    @AppStorage("azioni") private var actions = true
 
     var body: some View {
         Form {
+            Section {
+                Toggle("Flux agisce sul Mac", isOn: $actions)
+            } footer: {
+                Text("Spento, Flux resta solo un monitoraggio: non cambia modalità energia, non chiude app o schede e non imposta il limite di carica.")
+            }
+            Group {
             Section("Far durare la batteria") {
                 Picker("Limite di carica", selection: $monitor.limitChoice) {
                     Text("Automatico").tag(0)
@@ -231,6 +240,8 @@ struct PreferencesPage: View {
             } footer: {
                 Text("Le scegli tu, anche se sono spente. Le altre vengono chiuse quando non le usi.")
             }
+            }
+            .disabled(!actions)
             Section("Generali") {
                 Toggle("Notifiche", isOn: $notifications)
                 Toggle("Avvisa se un'app impedisce lo stop", isOn: $sleepWarning)

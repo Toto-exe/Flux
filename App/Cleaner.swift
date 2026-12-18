@@ -174,7 +174,7 @@ final class Cleaner: ObservableObject {
             // La prima volta che vedo un'app la considero appena usata.
             // I giochi tengono sveglio il Mac anche in sottofondo: per loro non conta.
             if app.isActive || lastUsed[pid] == nil || (!game && busy.contains(pid)) { lastUsed[pid] = .now; continue }
-            guard enabled, present, closes(app), !related(app), !(game && Gaming.on),
+            guard Prefs.actions, enabled, present, closes(app), !related(app), !(game && Gaming.on),
                   Date.now.timeIntervalSince(lastUsed[pid]!) > Double(hours) * 3600 else { continue }
             quit(app, why: "non usata da \(hours) ore")
         }

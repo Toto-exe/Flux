@@ -1,7 +1,7 @@
 import SwiftUI
 import Charts
 
-/// Il resoconto: tre numeri, la carica nel tempo, i consigli e chi ha consumato.
+/// Il monitoraggio: tre numeri, la carica nel tempo, i consigli e chi ha consumato.
 struct ReportContent: View {
     var data: ReportData
     var drainPerHour: Double
@@ -27,11 +27,17 @@ struct ReportContent: View {
                     empty
                 } else {
                     levelChart
-                    Text("Verde: in carica. Blu: a batteria. La fascia chiara è la zona ideale.")
+                    Text("Linea verde: in carica. Linea blu: a batteria. Fascia verde chiara: 20-90%, la zona ideale.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
             card("Ricarica") {
+                let s = Stats.shared.summary(.all)
+                if s.sessions > 0 {
+                    Text("Di solito attacchi al \(s.averageFrom ?? 0)% e stacchi al \(s.averageTo ?? 0)%"
+                         + (s.averageHours.map { ", dopo circa \(String(format: "%.1f", $0).replacingOccurrences(of: ".", with: ",")) ore" } ?? "") + ". Dettagli in Statistiche.")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
                 if data.tips.isEmpty { empty }
                 ForEach(data.tips) { tip in
                     Label {
@@ -63,6 +69,8 @@ struct ReportContent: View {
             RectangleMark(yStart: .value("Da", 20), yEnd: .value("A", 90))
                 .foregroundStyle(Color.green.opacity(0.1))
             ForEach(data.points) { p in
+                AreaMark(x: .value("Ora", p.t), y: .value("Carica", p.level), series: .value("Tratto", p.segment))
+                    .foregroundStyle((p.plugged ? Color.green : Color.blue).opacity(0.12))
                 LineMark(x: .value("Ora", p.t), y: .value("Carica", p.level), series: .value("Tratto", p.segment))
                     .foregroundStyle(p.plugged ? Color.green : Color.blue)
                     .lineStyle(StrokeStyle(lineWidth: 2.5))
@@ -70,7 +78,7 @@ struct ReportContent: View {
         }
         .chartYScale(domain: 0...100)
         .chartYAxis {
-            AxisMarks(values: [0, 20, 50, 90]) { value in
+            AxisMarks(values: [0, 20, 50, 90, 100]) { value in
                 AxisGridLine()
                 AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%") }
             }

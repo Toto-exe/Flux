@@ -5,6 +5,9 @@ import ServiceManagement
 import IOKit.ps
 
 enum Prefs {
+    /// Interruttore generale: spento, Flux non tocca niente sul Mac.
+    static var actions: Bool { bool("azioni", true) }
+
     static func bool(_ key: String, _ fallback: Bool) -> Bool {
         UserDefaults.standard.object(forKey: key) as? Bool ?? fallback
     }
@@ -155,7 +158,7 @@ final class Monitor: ObservableObject {
 
     private func applyLimit() {
         let value = wantedLimit
-        guard value != limit, !settingLimit,
+        guard Prefs.actions, value != limit, !settingLimit,
               Date.now.timeIntervalSince1970 - (failed["\(value)"] ?? 0) > 86400 else { return }
         settingLimit = true
         let task = Process()
@@ -188,6 +191,7 @@ final class Monitor: ObservableObject {
         if let info {
             measure(info)
             Report.shared.sample(info)
+            Stats.shared.add(level: info.level, plugged: info.plugged)
         }
         openChatIfAsked()
         Activity.shared.handleCloseRequests()

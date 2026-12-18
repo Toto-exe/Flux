@@ -69,14 +69,15 @@ final class Energy: ObservableObject {
     func update() {
         let installed = FileManager.default.fileExists(atPath: Self.rulesPath)
         if installed != allowed { allowed = installed }
-        guard installed else { return }
+        guard installed, Prefs.actions else { return }
 
         let strict = Strict.on
         let info = BatteryInfo.read()
         let level = info?.level ?? 100
         let low = saveWhenLow && level <= 50
-        let charging = BatteryInfo.chargingMode(watts: info?.chargeWatts, level: level, strict: strict,
+        var charging = BatteryInfo.chargingMode(watts: info?.chargeWatts, level: level, strict: strict,
                                                 home: Plan.load()?.kind == .home, gaming: Gaming.on)
+        if charging == 2 && !Self.hasHighPower { charging = 0 }      // non tutti i Mac l'hanno
         // Controllo solo se qualcosa è cambiato, o ogni 10 minuti.
         let key = "\(strict) \(low) \(enabled) \(charging) \(onBattery) \(shortScreen) \(napOff)"
         guard key != lastKey || Date.now.timeIntervalSince(lastCheck) > 600 else { return }
@@ -121,6 +122,9 @@ final class Energy: ObservableObject {
     }
 
     /// Legge un valore di pmset per alimentatore (-c) e batteria (-b).
+    /// Prestazioni elevate esistono solo su alcuni Mac (non sui chip base): lo dice pmset.
+    static let hasHighPower: Bool = run("/usr/bin/pmset", ["-g", "cap"]).output.contains("highpowermode")
+
     private static func table() -> String { run("/usr/bin/pmset", ["-g", "custom"]).output }
 
     private static func current(_ key: String, in table: String? = nil) -> [String: Int] {
@@ -149,6 +153,7 @@ final class Energy: ObservableObject {
 }
 
 struct EnergySection: View {
+    private static var hasHighPower: Bool { Energy.hasHighPower }
     @ObservedObject private var energy = Energy.shared
 
     var body: some View {
@@ -169,7 +174,8 @@ struct EnergySection: View {
                     Toggle("Risparmio energetico dal 50% in giù", isOn: $energy.saveWhenLow)
                 }
                 .disabled(!energy.enabled)
-                Text("In carica sceglie Flux: prestazioni elevate con Gioco o Casa e alimentatore da 90 W in su, altrimenti automatica. Con la carica lenta, risparmio con Esco o fino al 50%.")
+                Text(Self.hasHighPower ? "In carica sceglie Flux: prestazioni elevate con Gioco o Casa e alimentatore da 90 W in su, altrimenti automatica. Con la carica lenta, risparmio con Esco o fino al 50%."
+                     : "In carica sceglie Flux: automatica, o risparmio con la carica lenta se usi Esco o sei fino al 50%. Questo Mac non ha le prestazioni elevate.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("A batteria spegni lo schermo dopo 3 minuti di inattività", isOn: $energy.shortScreen)
                 Toggle("A batteria ferma Power Nap", isOn: $energy.napOff)

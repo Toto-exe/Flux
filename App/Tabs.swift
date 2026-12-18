@@ -25,7 +25,7 @@ final class Tabs {
     func check() {
         // Leggere le schede costa (lancia AppleScript): spesso solo mentre uso il browser, per sapere quali guardo.
         let browsing = Self.browsers[NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""] != nil
-        guard Self.enabled, !running, Date.now.timeIntervalSince(lastRun) >= (browsing ? 110 : 290),
+        guard Prefs.actions, Self.enabled, !running, Date.now.timeIntervalSince(lastRun) >= (browsing ? 110 : 290),
               let info = BatteryInfo.read() else { return }
         let onBattery = !info.plugged || Strict.on
         guard onBattery ? Cleaner.shared.auto : Cleaner.shared.enabled else { return }
