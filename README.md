@@ -96,10 +96,8 @@ Scrivi in italiano: «oggi sto a casa», «torno alle 19», «quanto mi dura?»,
 
 ### Dalla release
 
-> [!NOTE]
-> Il pacchetto pronto è la versione 1.1. Il controllo orario dell'IA, la chiusura delle schede, i tempi personalizzabili, i limiti 85% e 95%, il clic sul widget, il menu rapido nella barra dei menu (solo icona, senza percentuale), «non chiudere…» in chat e le modalità in carica sono nella 1.2: per ora si ottengono compilando dai sorgenti.
 
-1. Scarica `Flux-1.1.zip` dalla [pagina delle release](https://github.com/Toto-exe/Flux/releases/latest) e decomprimilo.
+1. Scarica `Flux-1.2.zip` dalla [pagina delle release](https://github.com/Toto-exe/Flux/releases/latest) e decomprimilo.
 2. Sposta `Flux.app` in Applicazioni e aprila.
 3. L'app non è notarizzata da Apple, quindi la prima volta macOS la blocca. Vai in **Impostazioni di Sistema → Privacy e sicurezza** e premi **Apri comunque**. Fallo solo se hai scaricato il file da questo repository.
 4. Clic destro sulla scrivania → **Modifica widget** → **Flux**.
