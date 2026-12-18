@@ -65,7 +65,7 @@ struct Advice: Equatable {
                 switch band {
                 case 0, 1: return a("Resta attaccato", "Fai il pieno con calma")
                 case 2, 3: return a("Stai comodo", "Sale piano, lascialo lì")
-                default:   return a("Sei a posto", (limit ?? 100) < 100 ? "Il limite la protegge" : "Puoi anche staccare")
+                default:   return a("Puoi staccare", "Sei carico: non serve altro")
                 }
             }
             switch band {
@@ -119,10 +119,8 @@ struct Advice: Equatable {
         // Nessuna indicazione: decido in base all'ora.
         let night = hour >= 22 || hour < 6
         if plugged {
-            if level > 85 {
-                if let limit, limit < 100 { return a("Limite \(limit)% attivo", "Va bene così") }
-                return a("Carica alta", "Imposta il limite a 90%", .warn)
-            }
+            // Da Apple: l'ultima parte della carica, sopra l'80%, è quella che stanca di più la batteria.
+            if level >= 80 { return a("Puoi staccare", night ? "Basta così, buonanotte" : "Sei carico: la batteria ringrazia") }
             if level >= 75 { return a("Livello ideale", night ? "Buonanotte" : "Va bene così") }
             return a("In carica", (limit ?? 100) < 100 ? "Si ferma da solo al \(limit!)%" : "Fermati verso il 90%")
         }

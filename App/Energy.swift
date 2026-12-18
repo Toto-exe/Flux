@@ -11,6 +11,11 @@ final class Energy: ObservableObject {
         didSet { store(onBattery, "energiaBatteria") }
     }
     @Published var saveWhenLow = Prefs.bool("energiaRisparmio", true) { didSet { store(saveWhenLow, "energiaRisparmio") } }
+    /// Con Gioco acceso e batteria sopra la soglia, il risparmio energetico si toglie.
+    @Published var gameFree = Prefs.bool("giocoLibero", true) { didSet { store(gameFree, "giocoLibero") } }
+    @Published var gameLevel = UserDefaults.standard.object(forKey: "giocoSoglia") as? Int ?? 30 {
+        didSet { store(gameLevel, "giocoSoglia") }
+    }
     @Published var shortScreen = Prefs.bool("schermo", true) { didSet { store(shortScreen, "schermo") } }
     @Published var napOff = Prefs.bool("powernap", true) { didSet { store(napOff, "powernap") } }
     @Published var failed = false
@@ -75,11 +80,12 @@ final class Energy: ObservableObject {
         let info = BatteryInfo.read()
         let level = info?.level ?? 100
         let low = saveWhenLow && level <= 50
+        let gameOn = gameFree && Gaming.on && level > gameLevel
         var charging = BatteryInfo.chargingMode(watts: info?.chargeWatts, level: level, strict: strict,
                                                 home: Plan.load()?.kind == .home, gaming: Gaming.on)
         if charging == 2 && !Self.hasHighPower { charging = 0 }      // non tutti i Mac l'hanno
         // Controllo solo se qualcosa è cambiato, o ogni 10 minuti.
-        let key = "\(strict) \(low) \(enabled) \(charging) \(onBattery) \(shortScreen) \(napOff)"
+        let key = "\(strict) \(low) \(enabled) \(gameOn) \(charging) \(onBattery) \(shortScreen) \(napOff)"
         guard key != lastKey || Date.now.timeIntervalSince(lastCheck) > 600 else { return }
         lastKey = key
         lastCheck = .now
@@ -111,6 +117,7 @@ final class Energy: ObservableObject {
             } else if let saved {
                 wanted = saved      // rimetto com'era prima di "Esco"
             }
+            if gameOn, wanted["-b"] == 1 { wanted["-b"] = 0 }       // gioco sopra la soglia: niente risparmio
             for (source, mode) in wanted { apply(source, "powermode", mode) }
             if ok && !strict { UserDefaults.standard.removeObject(forKey: "primaDiEsco") }
 
@@ -177,6 +184,10 @@ struct EnergySection: View {
                 Text(Self.hasHighPower ? "In carica sceglie Flux: prestazioni elevate con Gioco o Casa e alimentatore da 90 W in su, altrimenti automatica. Con la carica lenta, risparmio con Esco o fino al 50%."
                      : "In carica sceglie Flux: automatica, o risparmio con la carica lenta se usi Esco o sei fino al 50%. Questo Mac non ha le prestazioni elevate.")
                     .font(.caption).foregroundStyle(.secondary)
+                Toggle("Con Gioco acceso togli il risparmio energetico", isOn: $energy.gameFree)
+                if energy.gameFree {
+                    Stepper("…se la batteria è sopra il \(energy.gameLevel)%", value: $energy.gameLevel, in: 5...95, step: 5)
+                }
                 Toggle("A batteria spegni lo schermo dopo 3 minuti di inattività", isOn: $energy.shortScreen)
                 Toggle("A batteria ferma Power Nap", isOn: $energy.napOff)
                 if energy.failed { Text("Non sono riuscito a cambiare un'impostazione.").foregroundStyle(.orange) }
